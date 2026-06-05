@@ -1,0 +1,1 @@
+﻿# AI Novel Script Tool
