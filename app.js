@@ -1,0 +1,239 @@
+const sampleNovel = `第一章 雨夜来信
+雨水敲在窗上，林舟刚结束一天的调试，门缝里滑进一只没有署名的信封。
+信里只有一句话：明天的会议不要去。
+他拨通沈夏的电话，电话那头沉默了很久。
+沈夏说：“如果你已经看到信，就说明他们开始行动了。”
+
+第二章 消失的会议
+第二天上午，会议室空无一人，投影仪却还亮着。
+林舟在桌面上发现一枚旧工牌，名字被划掉，只剩下部门编号。
+沈夏推门进来，压低声音说：“这不是警告，是邀请。”
+林舟问：“邀请我去哪里？”
+
+第三章 档案室的灯
+夜里十一点，档案室的灯忽然亮起。
+林舟和沈夏沿着消防通道下楼，听见身后传来脚步声。
+柜门自动弹开，一份十年前的项目记录落在地上。
+沈夏看着封面，轻声说：“这才是整件事的开端。”`;
+
+const novelInput = document.querySelector("#novelInput");
+const yamlOutput = document.querySelector("#yamlOutput");
+const preview = document.querySelector("#preview");
+const chapterCount = document.querySelector("#chapterCount");
+const sceneCount = document.querySelector("#sceneCount");
+
+document.querySelector("#loadSampleBtn").addEventListener("click", () => {
+  novelInput.value = sampleNovel;
+  convertNovel();
+});
+
+document.querySelector("#convertBtn").addEventListener("click", convertNovel);
+
+document.querySelector("#copyBtn").addEventListener("click", async () => {
+  if (!yamlOutput.value.trim()) return;
+  await navigator.clipboard.writeText(yamlOutput.value);
+});
+
+document.querySelector("#downloadBtn").addEventListener("click", () => {
+  if (!yamlOutput.value.trim()) return;
+  const blob = new Blob([yamlOutput.value], { type: "text/yaml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "screenplay.yaml";
+  anchor.click();
+  URL.revokeObjectURL(url);
+});
+
+function convertNovel() {
+  const text = novelInput.value.trim();
+  const chapters = parseChapters(text);
+  const screenplay = buildScreenplay(chapters);
+  yamlOutput.value = toYaml(screenplay);
+  chapterCount.textContent = `${chapters.length} 章`;
+  sceneCount.textContent = `${screenplay.script.length} 场`;
+  renderPreview(screenplay);
+}
+
+function parseChapters(text) {
+  if (!text) return [];
+  const pattern = /(?:^|\n)(第[一二三四五六七八九十百零0-9]+章[^\n]*)\n/g;
+  const matches = [...text.matchAll(pattern)];
+
+  if (matches.length === 0) {
+    return [{ index: 1, title: "未分章文本", content: text }];
+  }
+
+  return matches.map((match, i) => {
+    const start = match.index + match[0].length;
+    const end = matches[i + 1] ? matches[i + 1].index : text.length;
+    return {
+      index: i + 1,
+      title: match[1].trim(),
+      content: text.slice(start, end).trim(),
+    };
+  });
+}
+
+function buildScreenplay(chapters) {
+  const characters = collectCharacters(chapters);
+  const script = chapters.map((chapter, index) => {
+    const lines = chapter.content
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    return {
+      scene_id: `scene_${String(index + 1).padStart(3, "0")}`,
+      chapter_index: chapter.index,
+      title: chapter.title,
+      location: inferLocation(chapter.content),
+      time: inferTime(chapter.content),
+      summary: summarize(lines),
+      characters: characters.map((character) => character.name),
+      beats: lines.flatMap((line) => lineToBeats(line, characters)),
+    };
+  });
+
+  return {
+    title: "未命名小说改编剧本",
+    source: {
+      chapter_count: chapters.length,
+      chapters: chapters.map((chapter) => ({
+        index: chapter.index,
+        title: chapter.title,
+        summary: summarize(chapter.content.split(/\n+/)),
+      })),
+    },
+    characters,
+    script,
+  };
+}
+
+function collectCharacters(chapters) {
+  const names = new Set();
+  const commonNames = ["林舟", "沈夏", "周明", "许知远", "陈洛", "顾遥"];
+  const fullText = chapters.map((chapter) => chapter.content).join("\n");
+  commonNames.forEach((name) => {
+    if (fullText.includes(name)) names.add(name);
+  });
+
+  if (names.size === 0) names.add("主角");
+
+  return [...names].map((name, index) => ({
+    id: `char_${String(index + 1).padStart(3, "0")}`,
+    name,
+    role: index === 0 ? "protagonist" : "supporting",
+    description: "由文本线索识别出的角色，可在后续版本中由 AI 补充人物小传。",
+  }));
+}
+
+function inferLocation(content) {
+  const locations = ["会议室", "档案室", "咖啡馆", "办公室", "餐厅", "街道", "车站"];
+  return locations.find((location) => content.includes(location)) || "未指定地点";
+}
+
+function inferTime(content) {
+  const times = ["清晨", "上午", "中午", "下午", "傍晚", "夜里", "深夜"];
+  return times.find((time) => content.includes(time)) || "未指定时间";
+}
+
+function summarize(lines) {
+  const firstLine = lines.find((line) => line && line.trim());
+  if (!firstLine) return "暂无摘要";
+  return firstLine.replace(/[“”"]/g, "").slice(0, 48);
+}
+
+function lineToBeats(line, characters) {
+  const dialogueMatch = line.match(/^(.{1,6})(?:说|问|喊|低声说|轻声说)：?“(.+)”$/);
+  if (dialogueMatch) {
+    return [{ type: "dialogue", character: dialogueMatch[1], content: dialogueMatch[2] }];
+  }
+
+  const speaker = characters.find((character) => line.startsWith(`${character.name}说`));
+  if (speaker) {
+    return [
+      {
+        type: "dialogue",
+        character: speaker.name,
+        content: line.replace(`${speaker.name}说`, "").replace(/^[:：]/, ""),
+      },
+    ];
+  }
+
+  return [{ type: "action", content: line }];
+}
+
+function toYaml(value, indent = 0) {
+  const space = " ".repeat(indent);
+
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "[]";
+    return value
+      .map((item) => {
+        if (typeof item === "object" && item !== null) {
+          const objectYaml = toYaml(item, indent + 2).trimStart();
+          return `${space}- ${objectYaml}`;
+        }
+        return `${space}- ${formatScalar(item)}`;
+      })
+      .join("\n");
+  }
+
+  if (typeof value === "object" && value !== null) {
+    return Object.entries(value)
+      .map(([key, item]) => {
+        if (typeof item === "object" && item !== null) {
+          return `${space}${key}:\n${toYaml(item, indent + 2)}`;
+        }
+        return `${space}${key}: ${formatScalar(item)}`;
+      })
+      .join("\n");
+  }
+
+  return `${space}${formatScalar(value)}`;
+}
+
+function formatScalar(value) {
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  const text = String(value).replace(/"/g, '\\"');
+  return `"${text}"`;
+}
+
+function renderPreview(screenplay) {
+  if (!screenplay.script.length) {
+    preview.className = "preview-empty";
+    preview.textContent = "请先输入小说文本";
+    return;
+  }
+
+  preview.className = "preview-list";
+  preview.innerHTML = screenplay.script
+    .map(
+      (scene) => `
+        <article class="scene">
+          <h3>${escapeHtml(scene.title)}</h3>
+          <p class="scene-meta">${escapeHtml(scene.location)} / ${escapeHtml(scene.time)} / ${escapeHtml(scene.scene_id)}</p>
+          ${scene.beats
+            .slice(0, 4)
+            .map((beat) => {
+              if (beat.type === "dialogue") {
+                return `<p class="beat"><strong>${escapeHtml(beat.character)}：</strong>${escapeHtml(beat.content)}</p>`;
+              }
+              return `<p class="beat">${escapeHtml(beat.content)}</p>`;
+            })
+            .join("")}
+        </article>
+      `,
+    )
+    .join("");
+}
+
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
