@@ -9,6 +9,7 @@
 ```yaml
 title: string
 source: Source
+quality_report: QualityReport
 characters: Character[]
 script: Scene[]
 ```
@@ -17,8 +18,25 @@ script: Scene[]
 
 - `title`：剧本标题，默认可由小说标题生成。
 - `source`：原小说信息，用来追踪章节来源。
+- `quality_report`：输入质量检查结果，用于确认文本是否满足题目要求。
 - `characters`：人物表，用于统一角色名称和人物描述。
 - `script`：剧本主体，由多个场景组成。
+
+## QualityReport
+
+```yaml
+quality_report:
+  ready: boolean
+  checks:
+    - name: string
+      pass: boolean
+```
+
+设计原因：
+
+- 题目要求输入 3 个章节以上的小说文本，因此生成前需要显式检查章节数量。
+- `ready` 用于快速判断当前输入是否适合生成。
+- `checks` 保存逐项检查结果，便于作者知道需要补充章节、标题或正文内容。
 
 ## Source
 

@@ -15,6 +15,7 @@
       <div class="status">
         <span id="chapterCount">0 章</span>
         <span id="sceneCount">0 场</span>
+        <span id="qualityStatus">待输入</span>
       </div>
     </header>
 
@@ -32,6 +33,22 @@
         </div>
         <textarea id="novelInput" spellcheck="false" placeholder="请粘贴至少 3 个章节的小说文本"></textarea>
       </section>
+
+      <aside class="panel insight-panel" aria-labelledby="insightTitle">
+        <div class="panel-header">
+          <div>
+            <p class="eyebrow">Input Check</p>
+            <h2 id="insightTitle">章节质量检查</h2>
+          </div>
+        </div>
+        <div class="insight-body">
+          <div id="qualityMessage" class="notice">请先输入小说文本，系统会检查是否达到 3 个章节以上。</div>
+          <h3>识别到的章节</h3>
+          <ol id="chapterList" class="chapter-list"></ol>
+          <h3>生成检查</h3>
+          <ul id="qualityList" class="quality-list"></ul>
+        </div>
+      </aside>
 
       <section class="panel output-panel" aria-labelledby="outputTitle">
         <div class="panel-header">
