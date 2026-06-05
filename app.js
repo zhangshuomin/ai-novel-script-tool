@@ -28,6 +28,7 @@ const qualityList = document.querySelector("#qualityList");
 const editMessage = document.querySelector("#editMessage");
 const schemaMessage = document.querySelector("#schemaMessage");
 const schemaList = document.querySelector("#schemaList");
+const agentList = document.querySelector("#agentList");
 
 document.querySelector("#loadSampleBtn").addEventListener("click", () => {
   novelInput.value = sampleNovel;
@@ -103,6 +104,13 @@ async function generateWithAi() {
 
   editMessage.textContent = "正在调用大模型生成剧本 YAML...";
   editMessage.className = "edit-message";
+  renderAgentTrace([
+    { agent: "Chapter Analyst", status: "running", summary: "分析章节摘要与冲突" },
+    { agent: "Character Designer", status: "running", summary: "等待人物设计" },
+    { agent: "Scene Planner", status: "running", summary: "等待场景规划" },
+    { agent: "Script Writer", status: "running", summary: "等待剧本生成" },
+    { agent: "Schema Reviewer", status: "running", summary: "等待 Schema 审查" },
+  ]);
 
   try {
     const response = await fetch("/api/generate-script", {
@@ -119,6 +127,7 @@ async function generateWithAi() {
     yamlOutput.value = toYaml(payload.screenplay);
     sceneCount.textContent = `${payload.screenplay.script.length} 场`;
     renderPreview(payload.screenplay);
+    renderAgentTrace(payload.agent_trace || []);
     showSchemaValidation(validateYamlSchema(yamlOutput.value));
     editMessage.textContent = "AI 剧本已生成，可继续编辑 YAML。";
     editMessage.className = "edit-message success";
@@ -127,6 +136,7 @@ async function generateWithAi() {
     editMessage.className = "edit-message error";
     preview.className = "preview-empty warning";
     preview.textContent = "请确认已通过 Node 后端启动项目，并配置 AI_API_KEY。";
+    renderAgentTrace([{ agent: "AI Agent Pipeline", status: "failed", summary: error.message }]);
   }
 }
 
@@ -474,6 +484,20 @@ function showSchemaValidation(result) {
   schemaMessage.className = result.valid ? "schema-message success" : "schema-message error";
   schemaList.innerHTML = result.checks
     .map((check) => `<li class="${check.pass ? "pass" : "fail"}">${escapeHtml(check.label)}</li>`)
+    .join("");
+}
+
+function renderAgentTrace(trace) {
+  if (!trace.length) {
+    agentList.innerHTML = "<li>等待 AI 生成</li>";
+    return;
+  }
+
+  agentList.innerHTML = trace
+    .map((step) => {
+      const detail = step.duration_ms ? `${step.summary}，耗时 ${step.duration_ms}ms` : step.summary;
+      return `<li class="${escapeHtml(step.status || "completed")}"><strong>${escapeHtml(step.agent)}</strong><span>${escapeHtml(detail || "")}</span></li>`;
+    })
     .join("");
 }
 
