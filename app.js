@@ -46,6 +46,7 @@ yamlOutput.addEventListener("input", () => {
 
 document.querySelector("#refreshPreviewBtn").addEventListener("click", refreshPreviewFromYaml);
 document.querySelector("#validateSchemaBtn").addEventListener("click", validateCurrentYaml);
+document.querySelector("#repairYamlBtn").addEventListener("click", repairCurrentYaml);
 
 document.querySelector("#copyBtn").addEventListener("click", async () => {
   if (!yamlOutput.value.trim()) return;
@@ -177,6 +178,48 @@ function validateCurrentYaml() {
   }
 
   showSchemaValidation(validateYamlSchema(yaml));
+}
+
+async function repairCurrentYaml() {
+  const yaml = yamlOutput.value.trim();
+  if (!yaml) {
+    editMessage.textContent = "请先生成或粘贴 YAML，再执行自动修复。";
+    editMessage.className = "edit-message error";
+    return;
+  }
+
+  const validation = validateYamlSchema(yaml);
+  showSchemaValidation(validation);
+  const issues = validation.checks.filter((check) => !check.pass).map((check) => check.label);
+
+  editMessage.textContent = "正在调用 Schema Repair Agent 修复 YAML...";
+  editMessage.className = "edit-message";
+  renderAgentTrace([{ agent: "Schema Repair Agent", status: "running", summary: "根据失败项修复 YAML 结构" }]);
+
+  try {
+    const response = await fetch("/api/repair-yaml", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ yaml, issues }),
+    });
+
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || "YAML 自动修复失败");
+    }
+
+    yamlOutput.value = toYaml(payload.screenplay);
+    sceneCount.textContent = `${payload.screenplay.script.length} 场`;
+    renderPreview(payload.screenplay);
+    renderAgentTrace(payload.agent_trace || []);
+    showSchemaValidation(validateYamlSchema(yamlOutput.value));
+    editMessage.textContent = "YAML 已自动修复，并同步刷新预览。";
+    editMessage.className = "edit-message success";
+  } catch (error) {
+    editMessage.textContent = `自动修复失败：${error.message}`;
+    editMessage.className = "edit-message error";
+    renderAgentTrace([{ agent: "Schema Repair Agent", status: "failed", summary: error.message }]);
+  }
 }
 
 function updateInputAnalysis() {
