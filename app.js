@@ -34,6 +34,7 @@ document.querySelector("#loadSampleBtn").addEventListener("click", () => {
 });
 
 document.querySelector("#convertBtn").addEventListener("click", convertNovel);
+document.querySelector("#aiGenerateBtn").addEventListener("click", generateWithAi);
 novelInput.addEventListener("input", updateInputAnalysis);
 yamlOutput.addEventListener("input", () => {
   editMessage.textContent = "YAML 已修改，点击“刷新预览”同步剧本预览。";
@@ -80,6 +81,48 @@ function convertNovel() {
   editMessage.textContent = "已生成 YAML，可继续手动编辑。";
   editMessage.className = "edit-message success";
   renderPreview(screenplay);
+}
+
+async function generateWithAi() {
+  const text = novelInput.value.trim();
+  const chapters = parseChapters(text);
+  const report = analyzeChapters(chapters, text);
+  updateAnalysisView(chapters, report);
+
+  if (!report.ready) {
+    yamlOutput.value = "";
+    sceneCount.textContent = "0 场";
+    preview.className = "preview-empty warning";
+    preview.textContent = report.message;
+    return;
+  }
+
+  editMessage.textContent = "正在调用大模型生成剧本 YAML...";
+  editMessage.className = "edit-message";
+
+  try {
+    const response = await fetch("/api/generate-script", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chapters }),
+    });
+
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || "AI 生成失败");
+    }
+
+    yamlOutput.value = toYaml(payload.screenplay);
+    sceneCount.textContent = `${payload.screenplay.script.length} 场`;
+    renderPreview(payload.screenplay);
+    editMessage.textContent = "AI 剧本已生成，可继续编辑 YAML。";
+    editMessage.className = "edit-message success";
+  } catch (error) {
+    editMessage.textContent = `AI 生成失败：${error.message}`;
+    editMessage.className = "edit-message error";
+    preview.className = "preview-empty warning";
+    preview.textContent = "请确认已通过 Node 后端启动项目，并配置 AI_API_KEY。";
+  }
 }
 
 function refreshPreviewFromYaml() {
