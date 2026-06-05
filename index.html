@@ -28,6 +28,8 @@
           </div>
           <div class="actions">
             <button id="loadSampleBtn" type="button">载入示例</button>
+            <label class="file-button" for="novelFileInput">上传 TXT</label>
+            <input id="novelFileInput" type="file" accept=".txt,text/plain">
             <button id="convertBtn" type="button" class="primary">生成 YAML</button>
             <button id="aiGenerateBtn" type="button">AI 生成</button>
           </div>
@@ -63,7 +65,7 @@
           <ol id="chapterList" class="chapter-list"></ol>
           <h3>生成检查</h3>
           <ul id="qualityList" class="quality-list"></ul>
-          <h3>Agent 工作流</h3>
+          <h3>AI 工作流</h3>
           <ul id="agentList" class="agent-list">
             <li>等待 AI 生成</li>
           </ul>
