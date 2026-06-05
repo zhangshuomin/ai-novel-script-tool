@@ -29,6 +29,8 @@ const editMessage = document.querySelector("#editMessage");
 const schemaMessage = document.querySelector("#schemaMessage");
 const schemaList = document.querySelector("#schemaList");
 const agentList = document.querySelector("#agentList");
+const adaptationStyle = document.querySelector("#adaptationStyle");
+const revisionGoal = document.querySelector("#revisionGoal");
 
 document.querySelector("#loadSampleBtn").addEventListener("click", () => {
   novelInput.value = sampleNovel;
@@ -117,7 +119,7 @@ async function generateWithAi() {
     const response = await fetch("/api/generate-script", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chapters }),
+      body: JSON.stringify({ chapters, options: getAdaptationOptions() }),
     });
 
     const payload = await response.json();
@@ -139,6 +141,13 @@ async function generateWithAi() {
     preview.textContent = "请确认已通过 Node 后端启动项目，并配置 AI_API_KEY。";
     renderAgentTrace([{ agent: "AI Agent Pipeline", status: "failed", summary: error.message }]);
   }
+}
+
+function getAdaptationOptions() {
+  return {
+    style: adaptationStyle.value,
+    revision_goal: revisionGoal.value.trim(),
+  };
 }
 
 function refreshPreviewFromYaml() {

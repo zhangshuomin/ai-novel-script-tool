@@ -175,6 +175,43 @@ textarea {
   line-height: 1.7;
 }
 
+.option-grid {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.35fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.option-grid label {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.option-grid select,
+.option-grid textarea {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  outline: 0;
+  background: #fff;
+  color: var(--ink);
+}
+
+.option-grid select {
+  padding: 8px 10px;
+}
+
+.option-grid textarea {
+  min-height: 72px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
 #yamlOutput {
   font-family: Consolas, "Courier New", monospace;
   font-size: 14px;
@@ -403,5 +440,9 @@ textarea {
 
   textarea {
     min-height: 380px;
+  }
+
+  .option-grid {
+    grid-template-columns: 1fr;
   }
 }
