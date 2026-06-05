@@ -69,6 +69,27 @@ async function runAgentPipeline({ chapters, apiKey, apiBaseUrl, model }) {
   };
 }
 
+async function repairScreenplayYaml({ yaml, issues, apiKey, apiBaseUrl, model }) {
+  const trace = [];
+  const callAgent = createAgentCaller({ apiKey, apiBaseUrl, model, trace });
+  const screenplay = await callAgent({
+    name: "Schema Repair Agent",
+    goal: "根据 YAML Schema 修复用户编辑后的剧本 YAML",
+    temperature: 0.2,
+    prompt: buildRepairPrompt(yaml, issues),
+  });
+
+  const review = await callAgent({
+    name: "Schema Reviewer",
+    goal: "复查修复后的剧本 JSON 是否符合 YAML Schema",
+    temperature: 0.1,
+    prompt: buildReviewPrompt(screenplay),
+  });
+
+  const repaired = applyRepairFallback(screenplay, review);
+  return { screenplay: repaired, trace };
+}
+
 function createAgentCaller({ apiKey, apiBaseUrl, model, trace }) {
   return async function callAgent({ name, goal, prompt, temperature }) {
     const startedAt = Date.now();
@@ -232,6 +253,27 @@ ${JSON.stringify(SCRIPT_SCHEMA, null, 2)}
 ${JSON.stringify(screenplay, null, 2)}`;
 }
 
+function buildRepairPrompt(yaml, issues) {
+  return `请修复下面用户编辑后的剧本 YAML，并返回符合 Schema 的 JSON。
+
+必须符合 Schema：
+${JSON.stringify(SCRIPT_SCHEMA, null, 2)}
+
+已发现的问题：
+${issues.length ? issues.map((issue) => `- ${issue}`).join("\n") : "- 请自行检查缺失或格式错误字段"}
+
+修复要求：
+- 不要输出 YAML，只输出 JSON。
+- 保留用户原有标题、人物、场景和台词，除非字段缺失或结构错误。
+- 如果缺少 source、characters、script、scene_id、beats 等关键字段，请合理补齐。
+- dialogue beat 必须包含 character。
+- action 和 narration 可以不包含 character。
+- quality_report.ready 设置为 true，并记录自动修复检查项。
+
+用户 YAML：
+${yaml}`;
+}
+
 function applyReviewerFallback(screenplay, review, chapters) {
   const safe = screenplay && typeof screenplay === "object" ? screenplay : {};
   safe.title = safe.title || "未命名小说改编剧本";
@@ -250,6 +292,25 @@ function applyReviewerFallback(screenplay, review, chapters) {
       { name: "多阶段 Agent 已完成", pass: true },
       { name: "Schema Reviewer 已审查", pass: true },
       { name: "输出包含剧本主体", pass: Array.isArray(safe.script) && safe.script.length > 0 },
+    ],
+  };
+  safe.characters = Array.isArray(safe.characters) ? safe.characters : [];
+  safe.script = Array.isArray(safe.script) ? safe.script : [];
+  return safe;
+}
+
+function applyRepairFallback(screenplay, review) {
+  const safe = screenplay && typeof screenplay === "object" ? screenplay : {};
+  safe.title = safe.title || "自动修复后的剧本";
+  safe.source = safe.source || { chapter_count: 0, chapters: [] };
+  safe.source.chapter_count = Number(safe.source.chapter_count || safe.source.chapters?.length || 0);
+  safe.source.chapters = Array.isArray(safe.source.chapters) ? safe.source.chapters : [];
+  safe.quality_report = {
+    ready: Boolean(review?.valid ?? true),
+    checks: [
+      { name: "Schema Repair Agent 已修复", pass: true },
+      { name: "Schema Reviewer 已复查", pass: true },
+      { name: "修复后包含剧本主体", pass: Array.isArray(safe.script) && safe.script.length > 0 },
     ],
   };
   safe.characters = Array.isArray(safe.characters) ? safe.characters : [];
@@ -276,5 +337,6 @@ function formatChapters(chapters) {
 }
 
 module.exports = {
+  repairScreenplayYaml,
   runAgentPipeline,
 };
