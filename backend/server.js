@@ -7,6 +7,7 @@ const rootDir = path.resolve(__dirname, "..");
 const port = Number(process.env.PORT || 3000);
 const apiBaseUrl = process.env.AI_API_BASE_URL || "https://api.openai.com/v1";
 const model = process.env.AI_MODEL || "gpt-4o-mini";
+const requestTimeoutMs = Number(process.env.AI_TIMEOUT_MS || 120000);
 
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",
@@ -19,6 +20,17 @@ const mimeTypes = {
 
 const server = http.createServer(async (req, res) => {
   try {
+    if (req.method === "GET" && req.url === "/api/health") {
+      sendJson(res, 200, {
+        ok: true,
+        model,
+        api_base_url: apiBaseUrl,
+        ai_configured: Boolean(process.env.AI_API_KEY),
+        timeout_ms: requestTimeoutMs,
+      });
+      return;
+    }
+
     if (req.method === "POST" && req.url === "/api/generate-script") {
       await handleGenerateScript(req, res);
       return;
@@ -64,6 +76,7 @@ async function handleGenerateScript(req, res) {
     apiKey,
     apiBaseUrl,
     model,
+    requestTimeoutMs,
     options,
   });
 
@@ -101,93 +114,11 @@ async function handleRepairYaml(req, res) {
     apiKey,
     apiBaseUrl,
     model,
+    requestTimeoutMs,
   });
 
   validateScreenplay(screenplay);
   sendJson(res, 200, { screenplay, agent_trace: trace });
-}
-
-async function callModel(apiKey, chapters) {
-  const response = await fetch(`${apiBaseUrl.replace(/\/$/, "")}/chat/completions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.4,
-      messages: [
-        {
-          role: "system",
-          content:
-            "You convert Chinese novel chapters into structured screenplay JSON. Return only valid JSON and do not wrap it in markdown.",
-        },
-        {
-          role: "user",
-          content: buildPrompt(chapters),
-        },
-      ],
-    }),
-  });
-
-  const payload = await response.json();
-  if (!response.ok) {
-    throw new Error(payload.error?.message || "Model request failed");
-  }
-
-  return payload.choices?.[0]?.message?.content || "";
-}
-
-function buildPrompt(chapters) {
-  return `请把下面 3 个以上小说章节改编为结构化剧本 JSON。
-
-必须返回如下 JSON 结构：
-{
-  "title": "string",
-  "source": {
-    "chapter_count": number,
-    "chapters": [{"index": number, "title": "string", "summary": "string"}]
-  },
-  "quality_report": {
-    "ready": true,
-    "checks": [{"name": "string", "pass": true}]
-  },
-  "characters": [
-    {"id": "char_001", "name": "string", "role": "protagonist|supporting|antagonist|minor", "description": "string"}
-  ],
-  "script": [
-    {
-      "scene_id": "scene_001",
-      "chapter_index": number,
-      "title": "string",
-      "location": "string",
-      "time": "string",
-      "summary": "string",
-      "characters": ["string"],
-      "beats": [
-        {"type": "action|dialogue|narration", "character": "string", "content": "string"}
-      ]
-    }
-  ]
-}
-
-改编要求：
-- 每章至少生成一个 scene。
-- 对白要更像剧本台词，不要照搬长段小说叙述。
-- action 描述人物动作、场景调度和视觉信息。
-- dialogue 必须包含 character。
-- 不要输出解释，只输出 JSON。
-
-小说章节：
-${chapters
-  .map((chapter) => `第 ${chapter.index} 章：${chapter.title}\n${chapter.content}`)
-  .join("\n\n")}`;
-}
-
-function parseModelJson(content) {
-  const trimmed = content.trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "");
-  return JSON.parse(trimmed);
 }
 
 function validateScreenplay(screenplay) {
