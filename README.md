@@ -2,24 +2,40 @@
 
 题目三：AI 小说转剧本工具
 
-AI Novel Script Tool 是一个面向小说作者的剧本改编辅助工具。用户可以粘贴 3 个章节以上的小说文本，系统会识别章节、提取基础人物线索，并生成可编辑、可导出的结构化剧本 YAML 初稿。
+AI Novel Script Tool 是一个面向小说作者的剧本改编辅助工具。用户可以粘贴 3 个章节以上的小说文本，系统会识别章节、检查输入质量，并生成可编辑、可导出的结构化剧本 YAML 初稿。项目支持本地规则生成，也支持通过大模型 API 生成更自然的角色、场景和对白。
 
 ## 当前功能
 
 - 粘贴或载入示例小说文本
 - 自动识别中文章节标题
 - 实时检查是否满足 3 个章节以上的输入要求
-- 将小说段落转换为剧本场景
-- 生成符合项目 Schema 的 YAML
+- 本地规则生成结构化剧本 YAML
+- 大模型生成角色表、场景、动作和对白
 - 支持编辑 YAML 后刷新剧本预览
 - 支持剧本预览与 YAML 下载
 - 提供 YAML Schema 设计文档和示例输出
 
 ## 本地运行
 
-本项目当前为纯静态前端原型，无需安装依赖。
+仅使用本地规则生成时，可以直接用浏览器打开 `index.html`。
 
-直接用浏览器打开 `index.html` 即可运行。
+如需使用“AI 生成”，请通过 Node 后端启动项目：
+
+```powershell
+cd "D:\简历项目\七牛云实训"
+$env:AI_API_KEY="你的 API Key"
+$env:AI_API_BASE_URL="https://api.openai.com/v1"
+$env:AI_MODEL="gpt-4o-mini"
+node backend/server.js
+```
+
+然后在浏览器打开：
+
+```text
+http://localhost:3000
+```
+
+如果使用 DeepSeek、通义千问、智谱等 OpenAI-compatible 接口，可以把 `AI_API_BASE_URL` 和 `AI_MODEL` 换成对应服务的配置。
 
 ## 项目结构
 
@@ -28,6 +44,8 @@ AI Novel Script Tool 是一个面向小说作者的剧本改编辅助工具。�
 ├── app.js
 ├── index.html
 ├── styles.css
+├── backend/
+│   └── server.js
 ├── docs/
 │   └── yaml-schema.md
 └── examples/
@@ -38,11 +56,15 @@ AI Novel Script Tool 是一个面向小说作者的剧本改编辅助工具。�
 ## 技术栈与依赖
 
 - HTML / CSS / JavaScript
-- 当前版本未引入第三方库
+- Node.js 原生 `http` 服务
+- OpenAI-compatible Chat Completions API
+- 当前版本未引入 npm 第三方依赖
 
 ## 原创功能说明
 
-当前仓库中的页面结构、样式、章节识别逻辑、YAML 生成逻辑、Schema 文档和示例内容均为本项目开发内容。后续接入 AI API 时，会在 README 和 PR 描述中补充外部依赖、模型能力边界与原创功能说明。
+当前仓库中的页面结构、样式、章节识别逻辑、输入质量检查、YAML 生成逻辑、YAML 编辑预览同步、Node 后端 API 转发、AI 提示词编排、Schema 文档和示例内容均为本项目开发内容。
+
+大模型用于根据小说章节生成角色表、场景、动作和对白。项目本身负责章节校验、请求编排、结果结构校验、YAML 序列化、预览渲染和导出。
 
 ## YAML Schema
 
