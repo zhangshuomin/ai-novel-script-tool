@@ -180,6 +180,23 @@ textarea {
   font-size: 14px;
 }
 
+.edit-message {
+  min-height: 42px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.edit-message.success {
+  color: #1f6b42;
+}
+
+.edit-message.error {
+  color: #9b3f26;
+}
+
 .insight-body {
   padding: 18px;
 }
