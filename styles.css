@@ -280,14 +280,16 @@ textarea {
 }
 
 .chapter-list,
-.quality-list {
+.quality-list,
+.agent-list {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .chapter-list li,
-.quality-list li {
+.quality-list li,
+.agent-list li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -308,7 +310,8 @@ textarea {
   font-size: 13px;
 }
 
-.quality-list li::before {
+.quality-list li::before,
+.agent-list li::before {
   content: "";
   width: 9px;
   height: 9px;
@@ -317,7 +320,8 @@ textarea {
   background: #c6cfc7;
 }
 
-.quality-list li {
+.quality-list li,
+.agent-list li {
   justify-content: flex-start;
 }
 
@@ -326,6 +330,18 @@ textarea {
 }
 
 .quality-list li.fail::before {
+  background: #c17a22;
+}
+
+.agent-list li.completed::before {
+  background: #2f8b57;
+}
+
+.agent-list li.running::before {
+  background: #246b55;
+}
+
+.agent-list li.failed::before {
   background: #c17a22;
 }
 

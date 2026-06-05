@@ -1,0 +1,280 @@
+const SCRIPT_SCHEMA = {
+  title: "string",
+  source: {
+    chapter_count: "number",
+    chapters: [{ index: "number", title: "string", summary: "string" }],
+  },
+  quality_report: {
+    ready: "boolean",
+    checks: [{ name: "string", pass: "boolean" }],
+  },
+  characters: [{ id: "string", name: "string", role: "string", description: "string" }],
+  script: [
+    {
+      scene_id: "string",
+      chapter_index: "number",
+      title: "string",
+      location: "string",
+      time: "string",
+      summary: "string",
+      characters: ["string"],
+      beats: [{ type: "action|dialogue|narration", character: "string", content: "string" }],
+    },
+  ],
+};
+
+async function runAgentPipeline({ chapters, apiKey, apiBaseUrl, model }) {
+  const trace = [];
+  const callAgent = createAgentCaller({ apiKey, apiBaseUrl, model, trace });
+
+  const chapterAnalysis = await callAgent({
+    name: "Chapter Analyst",
+    goal: "分析章节摘要、关键事件、冲突和可改编重点",
+    temperature: 0.2,
+    prompt: buildChapterAnalysisPrompt(chapters),
+  });
+
+  const characterDesign = await callAgent({
+    name: "Character Designer",
+    goal: "提取人物、关系、动机和剧本中的人物定位",
+    temperature: 0.3,
+    prompt: buildCharacterPrompt(chapters, chapterAnalysis),
+  });
+
+  const scenePlan = await callAgent({
+    name: "Scene Planner",
+    goal: "把小说章节规划为剧本场景",
+    temperature: 0.3,
+    prompt: buildScenePlanPrompt(chapters, chapterAnalysis, characterDesign),
+  });
+
+  const screenplay = await callAgent({
+    name: "Script Writer",
+    goal: "根据分析、人物和场景规划生成最终剧本 JSON",
+    temperature: 0.45,
+    prompt: buildScriptPrompt(chapters, chapterAnalysis, characterDesign, scenePlan),
+  });
+
+  const review = await callAgent({
+    name: "Schema Reviewer",
+    goal: "审查剧本 JSON 是否符合 YAML Schema，并给出修复建议",
+    temperature: 0.1,
+    prompt: buildReviewPrompt(screenplay),
+  });
+
+  const repaired = applyReviewerFallback(screenplay, review, chapters);
+  return {
+    screenplay: repaired,
+    trace,
+  };
+}
+
+function createAgentCaller({ apiKey, apiBaseUrl, model, trace }) {
+  return async function callAgent({ name, goal, prompt, temperature }) {
+    const startedAt = Date.now();
+    const content = await requestJson({
+      apiKey,
+      apiBaseUrl,
+      model,
+      temperature,
+      system: `你是 ${name}。${goal}。只返回 JSON，不要输出 Markdown。`,
+      user: prompt,
+    });
+    const parsed = parseModelJson(content);
+
+    trace.push({
+      agent: name,
+      goal,
+      status: "completed",
+      duration_ms: Date.now() - startedAt,
+      summary: summarizeAgentOutput(parsed),
+    });
+
+    return parsed;
+  };
+}
+
+async function requestJson({ apiKey, apiBaseUrl, model, temperature, system, user }) {
+  const response = await fetch(`${apiBaseUrl.replace(/\/$/, "")}/chat/completions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      temperature,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+    }),
+  });
+
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(payload.error?.message || "Model request failed");
+  }
+
+  return payload.choices?.[0]?.message?.content || "";
+}
+
+function buildChapterAnalysisPrompt(chapters) {
+  return `请分析下面小说章节，返回 JSON：
+{
+  "chapters": [
+    {
+      "index": number,
+      "title": "string",
+      "summary": "string",
+      "key_events": ["string"],
+      "conflict": "string",
+      "adaptation_focus": "string"
+    }
+  ],
+  "overall_arc": "string"
+}
+
+小说章节：
+${formatChapters(chapters)}`;
+}
+
+function buildCharacterPrompt(chapters, chapterAnalysis) {
+  return `请基于小说原文和章节分析提取剧本人物，返回 JSON：
+{
+  "characters": [
+    {
+      "id": "char_001",
+      "name": "string",
+      "role": "protagonist|supporting|antagonist|minor",
+      "description": "string",
+      "motivation": "string",
+      "relationships": ["string"]
+    }
+  ]
+}
+
+章节分析：
+${JSON.stringify(chapterAnalysis, null, 2)}
+
+小说章节：
+${formatChapters(chapters)}`;
+}
+
+function buildScenePlanPrompt(chapters, chapterAnalysis, characterDesign) {
+  return `请把小说章节规划成剧本场景，返回 JSON：
+{
+  "scenes": [
+    {
+      "scene_id": "scene_001",
+      "chapter_index": number,
+      "title": "string",
+      "location": "string",
+      "time": "string",
+      "purpose": "string",
+      "characters": ["string"],
+      "beats_outline": ["string"]
+    }
+  ]
+}
+
+要求：每章至少一个场景，场景要适合后续写成动作、对白和旁白。
+
+章节分析：
+${JSON.stringify(chapterAnalysis, null, 2)}
+
+人物设计：
+${JSON.stringify(characterDesign, null, 2)}
+
+小说章节：
+${formatChapters(chapters)}`;
+}
+
+function buildScriptPrompt(chapters, chapterAnalysis, characterDesign, scenePlan) {
+  return `请根据前面三个 Agent 的结果生成最终剧本 JSON。必须严格符合这个 Schema：
+${JSON.stringify(SCRIPT_SCHEMA, null, 2)}
+
+要求：
+- title 使用中文剧本标题。
+- source.chapters 保留每章摘要。
+- quality_report.ready 必须为 true。
+- characters 来自 Character Designer，但字段必须符合最终 Schema。
+- script 来自 Scene Planner，每个 scene 至少 3 个 beats。
+- dialogue beat 必须包含 character。
+- 台词要自然，动作要有画面感，不要整段照搬小说。
+- 只输出 JSON。
+
+章节分析：
+${JSON.stringify(chapterAnalysis, null, 2)}
+
+人物设计：
+${JSON.stringify(characterDesign, null, 2)}
+
+场景规划：
+${JSON.stringify(scenePlan, null, 2)}
+
+小说章节：
+${formatChapters(chapters)}`;
+}
+
+function buildReviewPrompt(screenplay) {
+  return `请审查下面剧本 JSON 是否符合 Schema，返回 JSON：
+{
+  "valid": boolean,
+  "issues": ["string"],
+  "fix_suggestions": ["string"]
+}
+
+Schema：
+${JSON.stringify(SCRIPT_SCHEMA, null, 2)}
+
+剧本 JSON：
+${JSON.stringify(screenplay, null, 2)}`;
+}
+
+function applyReviewerFallback(screenplay, review, chapters) {
+  const safe = screenplay && typeof screenplay === "object" ? screenplay : {};
+  safe.title = safe.title || "未命名小说改编剧本";
+  safe.source = safe.source || {};
+  safe.source.chapter_count = chapters.length;
+  safe.source.chapters = Array.isArray(safe.source.chapters)
+    ? safe.source.chapters
+    : chapters.map((chapter) => ({
+        index: chapter.index,
+        title: chapter.title,
+        summary: chapter.content.slice(0, 60),
+      }));
+  safe.quality_report = {
+    ready: Boolean(review?.valid ?? true),
+    checks: [
+      { name: "多阶段 Agent 已完成", pass: true },
+      { name: "Schema Reviewer 已审查", pass: true },
+      { name: "输出包含剧本主体", pass: Array.isArray(safe.script) && safe.script.length > 0 },
+    ],
+  };
+  safe.characters = Array.isArray(safe.characters) ? safe.characters : [];
+  safe.script = Array.isArray(safe.script) ? safe.script : [];
+  return safe;
+}
+
+function parseModelJson(content) {
+  const trimmed = content.trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "");
+  return JSON.parse(trimmed);
+}
+
+function summarizeAgentOutput(output) {
+  if (Array.isArray(output?.chapters)) return `分析 ${output.chapters.length} 个章节`;
+  if (Array.isArray(output?.characters)) return `识别 ${output.characters.length} 个角色`;
+  if (Array.isArray(output?.scenes)) return `规划 ${output.scenes.length} 个场景`;
+  if (Array.isArray(output?.script)) return `生成 ${output.script.length} 个剧本场景`;
+  if (typeof output?.valid === "boolean") return output.valid ? "Schema 审查通过" : `发现 ${output.issues?.length || 0} 个问题`;
+  return "完成结构化输出";
+}
+
+function formatChapters(chapters) {
+  return chapters.map((chapter) => `第 ${chapter.index} 章：${chapter.title}\n${chapter.content}`).join("\n\n");
+}
+
+module.exports = {
+  runAgentPipeline,
+};

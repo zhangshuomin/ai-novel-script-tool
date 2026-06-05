@@ -1,6 +1,7 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
+const { runAgentPipeline } = require("./agentPipeline");
 
 const rootDir = path.resolve(__dirname, "..");
 const port = Number(process.env.PORT || 3000);
@@ -52,10 +53,15 @@ async function handleGenerateScript(req, res) {
     return;
   }
 
-  const completion = await callModel(apiKey, chapters);
-  const screenplay = parseModelJson(completion);
+  const { screenplay, trace } = await runAgentPipeline({
+    chapters,
+    apiKey,
+    apiBaseUrl,
+    model,
+  });
+
   validateScreenplay(screenplay);
-  sendJson(res, 200, { screenplay });
+  sendJson(res, 200, { screenplay, agent_trace: trace });
 }
 
 async function callModel(apiKey, chapters) {
