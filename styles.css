@@ -78,9 +78,21 @@ h2 {
   font-weight: 700;
 }
 
+.status span.ok {
+  border-color: #8fc7a8;
+  background: #e4f6ec;
+  color: #1f6b42;
+}
+
+.status span.warn {
+  border-color: #e2bd79;
+  background: #fff4d8;
+  color: #8a5a12;
+}
+
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.65fr) minmax(0, 1.1fr);
   gap: 18px;
   padding: 18px;
 }
@@ -95,6 +107,10 @@ h2 {
 
 .input-panel,
 .output-panel {
+  min-height: 620px;
+}
+
+.insight-panel {
   min-height: 620px;
 }
 
@@ -164,6 +180,86 @@ textarea {
   font-size: 14px;
 }
 
+.insight-body {
+  padding: 18px;
+}
+
+.insight-body h3 {
+  margin: 22px 0 10px;
+  font-size: 15px;
+}
+
+.notice {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.notice.success {
+  border-color: #8fc7a8;
+  background: #effaf4;
+  color: #1f6b42;
+}
+
+.notice.warning,
+.preview-empty.warning {
+  border-color: #e2bd79;
+  background: #fff8e8;
+  color: #8a5a12;
+}
+
+.chapter-list,
+.quality-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chapter-list li,
+.quality-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.5;
+}
+
+.chapter-list strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chapter-list span {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.quality-list li::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #c6cfc7;
+}
+
+.quality-list li {
+  justify-content: flex-start;
+}
+
+.quality-list li.pass::before {
+  background: #2f8b57;
+}
+
+.quality-list li.fail::before {
+  background: #c17a22;
+}
+
 .preview-empty {
   padding: 24px;
   color: var(--muted);
@@ -215,7 +311,8 @@ textarea {
   }
 
   .input-panel,
-  .output-panel {
+  .output-panel,
+  .insight-panel {
     min-height: auto;
   }
 

@@ -21,13 +21,19 @@ const yamlOutput = document.querySelector("#yamlOutput");
 const preview = document.querySelector("#preview");
 const chapterCount = document.querySelector("#chapterCount");
 const sceneCount = document.querySelector("#sceneCount");
+const qualityStatus = document.querySelector("#qualityStatus");
+const qualityMessage = document.querySelector("#qualityMessage");
+const chapterList = document.querySelector("#chapterList");
+const qualityList = document.querySelector("#qualityList");
 
 document.querySelector("#loadSampleBtn").addEventListener("click", () => {
   novelInput.value = sampleNovel;
+  updateInputAnalysis();
   convertNovel();
 });
 
 document.querySelector("#convertBtn").addEventListener("click", convertNovel);
+novelInput.addEventListener("input", updateInputAnalysis);
 
 document.querySelector("#copyBtn").addEventListener("click", async () => {
   if (!yamlOutput.value.trim()) return;
@@ -45,14 +51,54 @@ document.querySelector("#downloadBtn").addEventListener("click", () => {
   URL.revokeObjectURL(url);
 });
 
+updateInputAnalysis();
+
 function convertNovel() {
   const text = novelInput.value.trim();
   const chapters = parseChapters(text);
-  const screenplay = buildScreenplay(chapters);
+  const report = analyzeChapters(chapters, text);
+  updateAnalysisView(chapters, report);
+
+  if (!report.ready) {
+    yamlOutput.value = "";
+    sceneCount.textContent = "0 场";
+    preview.className = "preview-empty warning";
+    preview.textContent = report.message;
+    return;
+  }
+
+  const screenplay = buildScreenplay(chapters, report);
   yamlOutput.value = toYaml(screenplay);
-  chapterCount.textContent = `${chapters.length} 章`;
   sceneCount.textContent = `${screenplay.script.length} 场`;
   renderPreview(screenplay);
+}
+
+function updateInputAnalysis() {
+  const text = novelInput.value.trim();
+  const chapters = parseChapters(text);
+  const report = analyzeChapters(chapters, text);
+  updateAnalysisView(chapters, report);
+}
+
+function updateAnalysisView(chapters, report) {
+  chapterCount.textContent = `${chapters.length} 章`;
+  qualityStatus.textContent = report.ready ? "可生成" : "需补充";
+  qualityStatus.className = report.ready ? "ok" : "warn";
+  qualityMessage.textContent = report.message;
+  qualityMessage.className = report.ready ? "notice success" : "notice warning";
+
+  chapterList.innerHTML = chapters.length
+    ? chapters
+        .map(
+          (chapter) =>
+            `<li><strong>${escapeHtml(chapter.title)}</strong><span>${chapter.content.length} 字</span></li>`,
+        )
+        .join("")
+    : "<li><strong>尚未识别章节</strong><span>0 字</span></li>";
+
+  qualityList.innerHTML = report.checks
+    .map((check) => `<li class="${check.pass ? "pass" : "fail"}">${escapeHtml(check.label)}</li>`)
+    .join("");
 }
 
 function parseChapters(text) {
@@ -75,7 +121,28 @@ function parseChapters(text) {
   });
 }
 
-function buildScreenplay(chapters) {
+function analyzeChapters(chapters, text) {
+  const hasInput = text.length > 0;
+  const hasThreeChapters = chapters.length >= 3;
+  const hasChapterTitles = chapters.every((chapter) => chapter.title !== "未分章文本");
+  const hasSubstance = chapters.every((chapter) => chapter.content.length >= 20);
+  const ready = hasInput && hasThreeChapters && hasChapterTitles && hasSubstance;
+
+  return {
+    ready,
+    message: ready
+      ? "输入满足题目要求，可以生成结构化剧本 YAML。"
+      : "请提供至少 3 个带标题且内容完整的章节，再生成剧本 YAML。",
+    checks: [
+      { pass: hasInput, label: "已输入小说文本" },
+      { pass: hasThreeChapters, label: "章节数量不少于 3 章" },
+      { pass: hasChapterTitles, label: "识别到明确章节标题" },
+      { pass: hasSubstance, label: "每章包含可改编内容" },
+    ],
+  };
+}
+
+function buildScreenplay(chapters, report) {
   const characters = collectCharacters(chapters);
   const script = chapters.map((chapter, index) => {
     const lines = chapter.content
@@ -103,6 +170,13 @@ function buildScreenplay(chapters) {
         index: chapter.index,
         title: chapter.title,
         summary: summarize(chapter.content.split(/\n+/)),
+      })),
+    },
+    quality_report: {
+      ready: report.ready,
+      checks: report.checks.map((check) => ({
+        name: check.label,
+        pass: check.pass,
       })),
     },
     characters,
