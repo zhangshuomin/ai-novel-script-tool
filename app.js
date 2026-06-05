@@ -26,6 +26,8 @@ const qualityMessage = document.querySelector("#qualityMessage");
 const chapterList = document.querySelector("#chapterList");
 const qualityList = document.querySelector("#qualityList");
 const editMessage = document.querySelector("#editMessage");
+const schemaMessage = document.querySelector("#schemaMessage");
+const schemaList = document.querySelector("#schemaList");
 
 document.querySelector("#loadSampleBtn").addEventListener("click", () => {
   novelInput.value = sampleNovel;
@@ -42,6 +44,7 @@ yamlOutput.addEventListener("input", () => {
 });
 
 document.querySelector("#refreshPreviewBtn").addEventListener("click", refreshPreviewFromYaml);
+document.querySelector("#validateSchemaBtn").addEventListener("click", validateCurrentYaml);
 
 document.querySelector("#copyBtn").addEventListener("click", async () => {
   if (!yamlOutput.value.trim()) return;
@@ -80,6 +83,7 @@ function convertNovel() {
   sceneCount.textContent = `${screenplay.script.length} 场`;
   editMessage.textContent = "已生成 YAML，可继续手动编辑。";
   editMessage.className = "edit-message success";
+  showSchemaValidation(validateYamlSchema(yamlOutput.value));
   renderPreview(screenplay);
 }
 
@@ -115,6 +119,7 @@ async function generateWithAi() {
     yamlOutput.value = toYaml(payload.screenplay);
     sceneCount.textContent = `${payload.screenplay.script.length} 场`;
     renderPreview(payload.screenplay);
+    showSchemaValidation(validateYamlSchema(yamlOutput.value));
     editMessage.textContent = "AI 剧本已生成，可继续编辑 YAML。";
     editMessage.className = "edit-message success";
   } catch (error) {
@@ -140,6 +145,7 @@ function refreshPreviewFromYaml() {
     }
     sceneCount.textContent = `${screenplay.script.length} 场`;
     renderPreview(screenplay);
+    showSchemaValidation(validateYamlSchema(yaml));
     editMessage.textContent = "剧本预览已根据 YAML 更新。";
     editMessage.className = "edit-message success";
   } catch (error) {
@@ -148,6 +154,19 @@ function refreshPreviewFromYaml() {
     editMessage.textContent = `刷新失败：${error.message}`;
     editMessage.className = "edit-message error";
   }
+}
+
+function validateCurrentYaml() {
+  const yaml = yamlOutput.value.trim();
+  if (!yaml) {
+    showSchemaValidation({
+      valid: false,
+      checks: [{ pass: false, label: "请先生成或粘贴 YAML" }],
+    });
+    return;
+  }
+
+  showSchemaValidation(validateYamlSchema(yaml));
 }
 
 function updateInputAnalysis() {
@@ -427,6 +446,35 @@ function parseScalar(value) {
     return trimmed.slice(1, -1).replace(/\\"/g, '"');
   }
   return trimmed;
+}
+
+function validateYamlSchema(yaml) {
+  const checks = [
+    { pass: /^title:\s*.+/m.test(yaml), label: "包含剧本标题 title" },
+    { pass: /^source:\s*$/m.test(yaml), label: "包含原文来源 source" },
+    { pass: /^  chapter_count:\s*\d+/m.test(yaml), label: "记录章节数量 chapter_count" },
+    { pass: /^characters:\s*$/m.test(yaml), label: "包含人物表 characters" },
+    { pass: /^  - id:\s*.+/m.test(yaml) && /^    name:\s*.+/m.test(yaml), label: "人物包含 id 和 name" },
+    { pass: /^script:\s*$/m.test(yaml), label: "包含剧本主体 script" },
+    { pass: /^  - scene_id:\s*.+/m.test(yaml), label: "场景包含 scene_id" },
+    { pass: /^    location:\s*.+/m.test(yaml) && /^    time:\s*.+/m.test(yaml), label: "场景包含 location 和 time" },
+    { pass: /^    beats:\s*$/m.test(yaml), label: "场景包含 beats" },
+    { pass: /^      - type:\s*"?(?:action|dialogue|narration)"?/m.test(yaml), label: "节拍 type 合法" },
+    { pass: /^        content:\s*.+/m.test(yaml), label: "节拍包含 content" },
+  ];
+
+  return {
+    valid: checks.every((check) => check.pass),
+    checks,
+  };
+}
+
+function showSchemaValidation(result) {
+  schemaMessage.textContent = result.valid ? "Schema 校验通过，YAML 可作为剧本初稿继续编辑。" : "Schema 校验未通过，请根据失败项补充字段。";
+  schemaMessage.className = result.valid ? "schema-message success" : "schema-message error";
+  schemaList.innerHTML = result.checks
+    .map((check) => `<li class="${check.pass ? "pass" : "fail"}">${escapeHtml(check.label)}</li>`)
+    .join("");
 }
 
 function renderPreview(screenplay) {

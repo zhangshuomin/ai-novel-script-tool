@@ -197,6 +197,58 @@ textarea {
   color: #9b3f26;
 }
 
+.schema-box {
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.schema-message {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.schema-message.success {
+  color: #1f6b42;
+}
+
+.schema-message.error {
+  color: #9b3f26;
+}
+
+.schema-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.schema-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.schema-list li::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #c6cfc7;
+}
+
+.schema-list li.pass::before {
+  background: #2f8b57;
+}
+
+.schema-list li.fail::before {
+  background: #c17a22;
+}
+
 .insight-body {
   padding: 18px;
 }

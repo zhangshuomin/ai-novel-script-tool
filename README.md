@@ -12,6 +12,7 @@ AI Novel Script Tool 是一个面向小说作者的剧本改编辅助工具。�
 - 本地规则生成结构化剧本 YAML
 - 大模型生成角色表、场景、动作和对白
 - 支持编辑 YAML 后刷新剧本预览
+- 支持 YAML Schema 校验与错误项提示
 - 支持剧本预览与 YAML 下载
 - 提供 YAML Schema 设计文档和示例输出
 
