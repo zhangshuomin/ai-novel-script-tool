@@ -33,6 +33,7 @@ const adaptationStyle = document.querySelector("#adaptationStyle");
 const revisionGoal = document.querySelector("#revisionGoal");
 const aiGenerateBtn = document.querySelector("#aiGenerateBtn");
 const repairYamlBtn = document.querySelector("#repairYamlBtn");
+const novelFileInput = document.querySelector("#novelFileInput");
 
 document.querySelector("#loadSampleBtn").addEventListener("click", () => {
   novelInput.value = sampleNovel;
@@ -43,6 +44,7 @@ document.querySelector("#loadSampleBtn").addEventListener("click", () => {
 document.querySelector("#convertBtn").addEventListener("click", convertNovel);
 aiGenerateBtn.addEventListener("click", generateWithAi);
 novelInput.addEventListener("input", updateInputAnalysis);
+novelFileInput.addEventListener("change", loadNovelFile);
 yamlOutput.addEventListener("input", () => {
   editMessage.textContent = "YAML 已修改，点击“刷新预览”同步剧本预览。";
   editMessage.className = "edit-message";
@@ -69,6 +71,24 @@ document.querySelector("#downloadBtn").addEventListener("click", () => {
 });
 
 updateInputAnalysis();
+
+function loadNovelFile(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    novelInput.value = String(reader.result || "");
+    updateInputAnalysis();
+    editMessage.textContent = `已载入文件：${file.name}`;
+    editMessage.className = "edit-message success";
+  };
+  reader.onerror = () => {
+    editMessage.textContent = "文件读取失败，请检查文件格式。";
+    editMessage.className = "edit-message error";
+  };
+  reader.readAsText(file, "utf-8");
+}
 
 function convertNovel() {
   const text = novelInput.value.trim();
@@ -276,9 +296,29 @@ function updateAnalysisView(chapters, report) {
 
 function parseChapters(text) {
   if (!text) return [];
-  const pattern = /(?:^|\n)(第[一二三四五六七八九十百零0-9]+章[^\n]*)\n/g;
-  const matches = [...text.matchAll(pattern)];
+  const normalized = text.replace(/\r\n/g, "\n");
+  const pattern =
+    /(?:^|\n)\s*((?:第[一二三四五六七八九十百千万零〇两0-9]+[章节回幕卷][^\n]*)|(?:Chapter\s+[0-9]+[^\n]*)|(?:CHAPTER\s+[0-9]+[^\n]*))\n/g;
+  const matches = [...normalized.matchAll(pattern)];
 
+  if (matches.length === 0) {
+    return splitByNumberedHeadings(normalized);
+  }
+
+  return matches.map((match, i) => {
+    const start = match.index + match[0].length;
+    const end = matches[i + 1] ? matches[i + 1].index : normalized.length;
+    return {
+      index: i + 1,
+      title: match[1].trim(),
+      content: normalized.slice(start, end).trim(),
+    };
+  });
+}
+
+function splitByNumberedHeadings(text) {
+  const pattern = /(?:^|\n)\s*([一二三四五六七八九十0-9]+[、.．]\s*[^\n]+)\n/g;
+  const matches = [...text.matchAll(pattern)];
   if (matches.length === 0) {
     return [{ index: 1, title: "未分章文本", content: text }];
   }
@@ -526,18 +566,29 @@ function parseScalar(value) {
 }
 
 function validateYamlSchema(yaml) {
+  const parsed = parseScreenplayYaml(yaml);
+  const scenes = parsed.script;
+  const validBeatTypes = new Set(["action", "dialogue", "narration"]);
+  const allScenesHaveRequiredFields = scenes.every(
+    (scene) => scene.scene_id && scene.title && scene.location && scene.time && Array.isArray(scene.beats),
+  );
+  const allBeatsHaveContent = scenes.every((scene) => scene.beats.every((beat) => beat.type && beat.content));
+  const allBeatTypesAreValid = scenes.every((scene) => scene.beats.every((beat) => validBeatTypes.has(beat.type)));
+  const dialogueHasSpeaker = scenes.every((scene) =>
+    scene.beats.every((beat) => beat.type !== "dialogue" || Boolean(beat.character)),
+  );
+
   const checks = [
     { pass: /^title:\s*.+/m.test(yaml), label: "包含剧本标题 title" },
     { pass: /^source:\s*$/m.test(yaml), label: "包含原文来源 source" },
     { pass: /^  chapter_count:\s*\d+/m.test(yaml), label: "记录章节数量 chapter_count" },
     { pass: /^characters:\s*$/m.test(yaml), label: "包含人物表 characters" },
     { pass: /^  - id:\s*.+/m.test(yaml) && /^    name:\s*.+/m.test(yaml), label: "人物包含 id 和 name" },
-    { pass: /^script:\s*$/m.test(yaml), label: "包含剧本主体 script" },
-    { pass: /^  - scene_id:\s*.+/m.test(yaml), label: "场景包含 scene_id" },
-    { pass: /^    location:\s*.+/m.test(yaml) && /^    time:\s*.+/m.test(yaml), label: "场景包含 location 和 time" },
-    { pass: /^    beats:\s*$/m.test(yaml), label: "场景包含 beats" },
-    { pass: /^      - type:\s*"?(?:action|dialogue|narration)"?/m.test(yaml), label: "节拍 type 合法" },
-    { pass: /^        content:\s*.+/m.test(yaml), label: "节拍包含 content" },
+    { pass: scenes.length > 0, label: "解析到至少一个 script 场景" },
+    { pass: allScenesHaveRequiredFields, label: "每个场景包含 scene_id、title、location、time、beats" },
+    { pass: allBeatsHaveContent, label: "每个节拍包含 type 和 content" },
+    { pass: allBeatTypesAreValid, label: "节拍 type 限定为 action、dialogue 或 narration" },
+    { pass: dialogueHasSpeaker, label: "dialogue 节拍包含 character" },
   ];
 
   return {

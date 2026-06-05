@@ -4,6 +4,8 @@ const path = require("node:path");
 const { repairScreenplayYaml, runAgentPipeline } = require("./agentPipeline");
 
 const rootDir = path.resolve(__dirname, "..");
+loadEnvFile(path.join(rootDir, ".env"));
+
 const port = Number(process.env.PORT || 3000);
 const apiBaseUrl = process.env.AI_API_BASE_URL || "https://api.openai.com/v1";
 const model = process.env.AI_MODEL || "gpt-4o-mini";
@@ -179,4 +181,24 @@ function readJson(req) {
 function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(payload));
+}
+
+function loadEnvFile(filePath) {
+  if (!fs.existsSync(filePath)) return;
+
+  const lines = fs.readFileSync(filePath, "utf8").split(/\r?\n/);
+  lines.forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) return;
+
+    const separatorIndex = trimmed.indexOf("=");
+    if (separatorIndex === -1) return;
+
+    const key = trimmed.slice(0, separatorIndex).trim();
+    const rawValue = trimmed.slice(separatorIndex + 1).trim();
+    const value = rawValue.replace(/^["']|["']$/g, "");
+    if (key && process.env[key] === undefined) {
+      process.env[key] = value;
+    }
+  });
 }

@@ -1,0 +1,14 @@
+{
+  "name": "ai-novel-script-tool",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI tool for converting novel chapters into structured screenplay YAML.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node backend/server.js",
+    "check": "node --check app.js && node --check backend/server.js && node --check backend/agentPipeline.js"
+  },
+  "dependencies": {}
+}
