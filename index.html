@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI Novel Script Tool</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Qiniu x XEngineer Summer Training</p>
+        <h1>AI 小说转剧本工具</h1>
+      </div>
+      <div class="status">
+        <span id="chapterCount">0 章</span>
+        <span id="sceneCount">0 场</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="panel input-panel" aria-labelledby="inputTitle">
+        <div class="panel-header">
+          <div>
+            <p class="eyebrow">Source Novel</p>
+            <h2 id="inputTitle">小说文本</h2>
+          </div>
+          <div class="actions">
+            <button id="loadSampleBtn" type="button">载入示例</button>
+            <button id="convertBtn" type="button" class="primary">生成 YAML</button>
+          </div>
+        </div>
+        <textarea id="novelInput" spellcheck="false" placeholder="请粘贴至少 3 个章节的小说文本"></textarea>
+      </section>
+
+      <section class="panel output-panel" aria-labelledby="outputTitle">
+        <div class="panel-header">
+          <div>
+            <p class="eyebrow">Screenplay YAML</p>
+            <h2 id="outputTitle">结构化剧本</h2>
+          </div>
+          <div class="actions">
+            <button id="copyBtn" type="button">复制</button>
+            <button id="downloadBtn" type="button">下载</button>
+          </div>
+        </div>
+        <textarea id="yamlOutput" spellcheck="false" placeholder="生成后的 YAML 会显示在这里"></textarea>
+      </section>
+
+      <section class="panel preview-panel" aria-labelledby="previewTitle">
+        <div class="panel-header">
+          <div>
+            <p class="eyebrow">Preview</p>
+            <h2 id="previewTitle">剧本预览</h2>
+          </div>
+        </div>
+        <div id="preview" class="preview-empty">等待生成剧本</div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

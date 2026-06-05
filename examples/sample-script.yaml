@@ -1,0 +1,38 @@
+title: "未命名小说改编剧本"
+source:
+  chapter_count: 3
+  chapters:
+    - index: 1
+      title: "第一章 雨夜来信"
+      summary: "雨水敲在窗上，林舟刚结束一天的调试，门缝里滑进一只没有署名的信封。"
+    - index: 2
+      title: "第二章 消失的会议"
+      summary: "第二天上午，会议室空无一人，投影仪却还亮着。"
+    - index: 3
+      title: "第三章 档案室的灯"
+      summary: "夜里十一点，档案室的灯忽然亮起。"
+characters:
+  - id: "char_001"
+    name: "林舟"
+    role: "protagonist"
+    description: "由文本线索识别出的角色，可在后续版本中由 AI 补充人物小传。"
+  - id: "char_002"
+    name: "沈夏"
+    role: "supporting"
+    description: "由文本线索识别出的角色，可在后续版本中由 AI 补充人物小传。"
+script:
+  - scene_id: "scene_001"
+    chapter_index: 1
+    title: "第一章 雨夜来信"
+    location: "未指定地点"
+    time: "未指定时间"
+    summary: "雨水敲在窗上，林舟刚结束一天的调试，门缝里滑进一只没有署名的信封。"
+    characters:
+      - "林舟"
+      - "沈夏"
+    beats:
+      - type: "action"
+        content: "雨水敲在窗上，林舟刚结束一天的调试，门缝里滑进一只没有署名的信封。"
+      - type: "dialogue"
+        character: "沈夏"
+        content: "如果你已经看到信，就说明他们开始行动了。"
