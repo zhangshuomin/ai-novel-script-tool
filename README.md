@@ -31,6 +31,7 @@ cd "D:\简历项目\七牛云实训"
 $env:AI_API_KEY="你的 API Key"
 $env:AI_API_BASE_URL="https://dashscope.aliyuncs.com/compatible-mode/v1"
 $env:AI_MODEL="qwen-max"
+$env:AI_TIMEOUT_MS="120000"
 $env:PORT="3001"
 node backend/server.js
 ```
@@ -39,6 +40,12 @@ node backend/server.js
 
 ```text
 http://localhost:3001
+```
+
+可以用下面的地址检查后端和模型配置是否就绪：
+
+```text
+http://localhost:3001/api/health
 ```
 
 如果使用 DeepSeek、通义千问、智谱等 OpenAI-compatible 接口，可以把 `AI_API_BASE_URL` 和 `AI_MODEL` 换成对应服务的配置。

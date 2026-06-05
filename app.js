@@ -31,6 +31,8 @@ const schemaList = document.querySelector("#schemaList");
 const agentList = document.querySelector("#agentList");
 const adaptationStyle = document.querySelector("#adaptationStyle");
 const revisionGoal = document.querySelector("#revisionGoal");
+const aiGenerateBtn = document.querySelector("#aiGenerateBtn");
+const repairYamlBtn = document.querySelector("#repairYamlBtn");
 
 document.querySelector("#loadSampleBtn").addEventListener("click", () => {
   novelInput.value = sampleNovel;
@@ -39,7 +41,7 @@ document.querySelector("#loadSampleBtn").addEventListener("click", () => {
 });
 
 document.querySelector("#convertBtn").addEventListener("click", convertNovel);
-document.querySelector("#aiGenerateBtn").addEventListener("click", generateWithAi);
+aiGenerateBtn.addEventListener("click", generateWithAi);
 novelInput.addEventListener("input", updateInputAnalysis);
 yamlOutput.addEventListener("input", () => {
   editMessage.textContent = "YAML 已修改，点击“刷新预览”同步剧本预览。";
@@ -48,7 +50,7 @@ yamlOutput.addEventListener("input", () => {
 
 document.querySelector("#refreshPreviewBtn").addEventListener("click", refreshPreviewFromYaml);
 document.querySelector("#validateSchemaBtn").addEventListener("click", validateCurrentYaml);
-document.querySelector("#repairYamlBtn").addEventListener("click", repairCurrentYaml);
+repairYamlBtn.addEventListener("click", repairCurrentYaml);
 
 document.querySelector("#copyBtn").addEventListener("click", async () => {
   if (!yamlOutput.value.trim()) return;
@@ -107,6 +109,7 @@ async function generateWithAi() {
 
   editMessage.textContent = "正在调用大模型生成剧本 YAML...";
   editMessage.className = "edit-message";
+  setAiBusy(true);
   renderAgentTrace([
     { agent: "Chapter Analyst", status: "running", summary: "分析章节摘要与冲突" },
     { agent: "Character Designer", status: "running", summary: "等待人物设计" },
@@ -140,6 +143,8 @@ async function generateWithAi() {
     preview.className = "preview-empty warning";
     preview.textContent = "请确认已通过 Node 后端启动项目，并配置 AI_API_KEY。";
     renderAgentTrace([{ agent: "AI Agent Pipeline", status: "failed", summary: error.message }]);
+  } finally {
+    setAiBusy(false);
   }
 }
 
@@ -203,6 +208,7 @@ async function repairCurrentYaml() {
 
   editMessage.textContent = "正在调用 Schema Repair Agent 修复 YAML...";
   editMessage.className = "edit-message";
+  setAiBusy(true);
   renderAgentTrace([{ agent: "Schema Repair Agent", status: "running", summary: "根据失败项修复 YAML 结构" }]);
 
   try {
@@ -228,7 +234,16 @@ async function repairCurrentYaml() {
     editMessage.textContent = `自动修复失败：${error.message}`;
     editMessage.className = "edit-message error";
     renderAgentTrace([{ agent: "Schema Repair Agent", status: "failed", summary: error.message }]);
+  } finally {
+    setAiBusy(false);
   }
+}
+
+function setAiBusy(isBusy) {
+  aiGenerateBtn.disabled = isBusy;
+  repairYamlBtn.disabled = isBusy;
+  aiGenerateBtn.textContent = isBusy ? "生成中..." : "AI 生成";
+  repairYamlBtn.textContent = isBusy ? "处理中..." : "自动修复";
 }
 
 function updateInputAnalysis() {

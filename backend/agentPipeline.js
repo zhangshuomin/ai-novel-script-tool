@@ -23,9 +23,9 @@ const SCRIPT_SCHEMA = {
   ],
 };
 
-async function runAgentPipeline({ chapters, apiKey, apiBaseUrl, model, options = {} }) {
+async function runAgentPipeline({ chapters, apiKey, apiBaseUrl, model, requestTimeoutMs = 120000, options = {} }) {
   const trace = [];
-  const callAgent = createAgentCaller({ apiKey, apiBaseUrl, model, trace });
+  const callAgent = createAgentCaller({ apiKey, apiBaseUrl, model, requestTimeoutMs, trace });
   const preferences = normalizePreferences(options);
 
   const chapterAnalysis = await callAgent({
@@ -70,9 +70,9 @@ async function runAgentPipeline({ chapters, apiKey, apiBaseUrl, model, options =
   };
 }
 
-async function repairScreenplayYaml({ yaml, issues, apiKey, apiBaseUrl, model }) {
+async function repairScreenplayYaml({ yaml, issues, apiKey, apiBaseUrl, model, requestTimeoutMs = 120000 }) {
   const trace = [];
-  const callAgent = createAgentCaller({ apiKey, apiBaseUrl, model, trace });
+  const callAgent = createAgentCaller({ apiKey, apiBaseUrl, model, requestTimeoutMs, trace });
   const screenplay = await callAgent({
     name: "Schema Repair Agent",
     goal: "根据 YAML Schema 修复用户编辑后的剧本 YAML",
@@ -91,13 +91,14 @@ async function repairScreenplayYaml({ yaml, issues, apiKey, apiBaseUrl, model })
   return { screenplay: repaired, trace };
 }
 
-function createAgentCaller({ apiKey, apiBaseUrl, model, trace }) {
+function createAgentCaller({ apiKey, apiBaseUrl, model, requestTimeoutMs, trace }) {
   return async function callAgent({ name, goal, prompt, temperature }) {
     const startedAt = Date.now();
     const content = await requestJson({
       apiKey,
       apiBaseUrl,
       model,
+      requestTimeoutMs,
       temperature,
       system: `你是 ${name}。${goal}。只返回 JSON，不要输出 Markdown。`,
       user: prompt,
@@ -116,29 +117,52 @@ function createAgentCaller({ apiKey, apiBaseUrl, model, trace }) {
   };
 }
 
-async function requestJson({ apiKey, apiBaseUrl, model, temperature, system, user }) {
-  const response = await fetch(`${apiBaseUrl.replace(/\/$/, "")}/chat/completions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      temperature,
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-    }),
-  });
+async function requestJson({ apiKey, apiBaseUrl, model, requestTimeoutMs, temperature, system, user }) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
 
-  const payload = await response.json();
-  if (!response.ok) {
-    throw new Error(payload.error?.message || "Model request failed");
+  try {
+    const response = await fetch(`${apiBaseUrl.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        temperature,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+      }),
+    });
+
+    const payload = await readModelResponse(response);
+    if (!response.ok) {
+      throw new Error(payload.error?.message || payload.message || "Model request failed");
+    }
+
+    return payload.choices?.[0]?.message?.content || "";
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error(`Model request timed out after ${requestTimeoutMs}ms`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
   }
+}
 
-  return payload.choices?.[0]?.message?.content || "";
+async function readModelResponse(response) {
+  const text = await response.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { message: text.slice(0, 300) };
+  }
 }
 
 function buildChapterAnalysisPrompt(chapters) {
