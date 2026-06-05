@@ -53,6 +53,7 @@ async function handleGenerateScript(req, res) {
 
   const body = await readJson(req);
   const chapters = Array.isArray(body.chapters) ? body.chapters : [];
+  const options = normalizeOptions(body.options);
   if (chapters.length < 3) {
     sendJson(res, 400, { error: "At least 3 chapters are required" });
     return;
@@ -63,10 +64,20 @@ async function handleGenerateScript(req, res) {
     apiKey,
     apiBaseUrl,
     model,
+    options,
   });
 
   validateScreenplay(screenplay);
   sendJson(res, 200, { screenplay, agent_trace: trace });
+}
+
+function normalizeOptions(options) {
+  const input = options && typeof options === "object" ? options : {};
+  const allowedStyles = new Set(["short_drama", "film", "stage_play", "audio_drama"]);
+  return {
+    style: allowedStyles.has(input.style) ? input.style : "short_drama",
+    revision_goal: typeof input.revision_goal === "string" ? input.revision_goal.slice(0, 500) : "",
+  };
 }
 
 async function handleRepairYaml(req, res) {

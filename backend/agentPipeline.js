@@ -23,9 +23,10 @@ const SCRIPT_SCHEMA = {
   ],
 };
 
-async function runAgentPipeline({ chapters, apiKey, apiBaseUrl, model }) {
+async function runAgentPipeline({ chapters, apiKey, apiBaseUrl, model, options = {} }) {
   const trace = [];
   const callAgent = createAgentCaller({ apiKey, apiBaseUrl, model, trace });
+  const preferences = normalizePreferences(options);
 
   const chapterAnalysis = await callAgent({
     name: "Chapter Analyst",
@@ -45,14 +46,14 @@ async function runAgentPipeline({ chapters, apiKey, apiBaseUrl, model }) {
     name: "Scene Planner",
     goal: "把小说章节规划为剧本场景",
     temperature: 0.3,
-    prompt: buildScenePlanPrompt(chapters, chapterAnalysis, characterDesign),
+    prompt: buildScenePlanPrompt(chapters, chapterAnalysis, characterDesign, preferences),
   });
 
   const screenplay = await callAgent({
     name: "Script Writer",
     goal: "根据分析、人物和场景规划生成最终剧本 JSON",
     temperature: 0.45,
-    prompt: buildScriptPrompt(chapters, chapterAnalysis, characterDesign, scenePlan),
+    prompt: buildScriptPrompt(chapters, chapterAnalysis, characterDesign, scenePlan, preferences),
   });
 
   const review = await callAgent({
@@ -182,7 +183,7 @@ ${JSON.stringify(chapterAnalysis, null, 2)}
 ${formatChapters(chapters)}`;
 }
 
-function buildScenePlanPrompt(chapters, chapterAnalysis, characterDesign) {
+function buildScenePlanPrompt(chapters, chapterAnalysis, characterDesign, preferences) {
   return `请把小说章节规划成剧本场景，返回 JSON：
 {
   "scenes": [
@@ -201,6 +202,9 @@ function buildScenePlanPrompt(chapters, chapterAnalysis, characterDesign) {
 
 要求：每章至少一个场景，场景要适合后续写成动作、对白和旁白。
 
+改编偏好：
+${formatPreferences(preferences)}
+
 章节分析：
 ${JSON.stringify(chapterAnalysis, null, 2)}
 
@@ -211,7 +215,7 @@ ${JSON.stringify(characterDesign, null, 2)}
 ${formatChapters(chapters)}`;
 }
 
-function buildScriptPrompt(chapters, chapterAnalysis, characterDesign, scenePlan) {
+function buildScriptPrompt(chapters, chapterAnalysis, characterDesign, scenePlan, preferences) {
   return `请根据前面三个 Agent 的结果生成最终剧本 JSON。必须严格符合这个 Schema：
 ${JSON.stringify(SCRIPT_SCHEMA, null, 2)}
 
@@ -223,7 +227,11 @@ ${JSON.stringify(SCRIPT_SCHEMA, null, 2)}
 - script 来自 Scene Planner，每个 scene 至少 3 个 beats。
 - dialogue beat 必须包含 character。
 - 台词要自然，动作要有画面感，不要整段照搬小说。
+- 必须遵守用户选择的改编偏好。
 - 只输出 JSON。
+
+改编偏好：
+${formatPreferences(preferences)}
 
 章节分析：
 ${JSON.stringify(chapterAnalysis, null, 2)}
@@ -334,6 +342,25 @@ function summarizeAgentOutput(output) {
 
 function formatChapters(chapters) {
   return chapters.map((chapter) => `第 ${chapter.index} 章：${chapter.title}\n${chapter.content}`).join("\n\n");
+}
+
+function normalizePreferences(options) {
+  const styleNames = {
+    short_drama: "短剧：节奏快、冲突明确、单场信息密度高",
+    film: "电影：强调镜头感、场面调度和视觉叙事",
+    stage_play: "舞台剧：强调台词张力、场面集中和可表演性",
+    audio_drama: "广播剧：强调对白、旁白、声音线索和听觉画面",
+  };
+  const style = styleNames[options.style] || styleNames.short_drama;
+  return {
+    style,
+    revision_goal: options.revision_goal || "无额外要求",
+  };
+}
+
+function formatPreferences(preferences) {
+  return `- 剧本类型：${preferences.style}
+- 创作要求：${preferences.revision_goal}`;
 }
 
 module.exports = {
