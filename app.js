@@ -25,6 +25,7 @@ const qualityStatus = document.querySelector("#qualityStatus");
 const qualityMessage = document.querySelector("#qualityMessage");
 const chapterList = document.querySelector("#chapterList");
 const qualityList = document.querySelector("#qualityList");
+const editMessage = document.querySelector("#editMessage");
 
 document.querySelector("#loadSampleBtn").addEventListener("click", () => {
   novelInput.value = sampleNovel;
@@ -34,6 +35,12 @@ document.querySelector("#loadSampleBtn").addEventListener("click", () => {
 
 document.querySelector("#convertBtn").addEventListener("click", convertNovel);
 novelInput.addEventListener("input", updateInputAnalysis);
+yamlOutput.addEventListener("input", () => {
+  editMessage.textContent = "YAML 已修改，点击“刷新预览”同步剧本预览。";
+  editMessage.className = "edit-message";
+});
+
+document.querySelector("#refreshPreviewBtn").addEventListener("click", refreshPreviewFromYaml);
 
 document.querySelector("#copyBtn").addEventListener("click", async () => {
   if (!yamlOutput.value.trim()) return;
@@ -70,7 +77,34 @@ function convertNovel() {
   const screenplay = buildScreenplay(chapters, report);
   yamlOutput.value = toYaml(screenplay);
   sceneCount.textContent = `${screenplay.script.length} 场`;
+  editMessage.textContent = "已生成 YAML，可继续手动编辑。";
+  editMessage.className = "edit-message success";
   renderPreview(screenplay);
+}
+
+function refreshPreviewFromYaml() {
+  const yaml = yamlOutput.value.trim();
+  if (!yaml) {
+    editMessage.textContent = "请先生成或粘贴 YAML。";
+    editMessage.className = "edit-message error";
+    return;
+  }
+
+  try {
+    const screenplay = parseScreenplayYaml(yaml);
+    if (!screenplay.script.length) {
+      throw new Error("未识别到 script 场景");
+    }
+    sceneCount.textContent = `${screenplay.script.length} 场`;
+    renderPreview(screenplay);
+    editMessage.textContent = "剧本预览已根据 YAML 更新。";
+    editMessage.className = "edit-message success";
+  } catch (error) {
+    preview.className = "preview-empty warning";
+    preview.textContent = "YAML 结构暂时无法解析，请检查 script、scene_id、beats 等字段。";
+    editMessage.textContent = `刷新失败：${error.message}`;
+    editMessage.className = "edit-message error";
+  }
 }
 
 function updateInputAnalysis() {
@@ -272,6 +306,84 @@ function formatScalar(value) {
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   const text = String(value).replace(/"/g, '\\"');
   return `"${text}"`;
+}
+
+function parseScreenplayYaml(yaml) {
+  const lines = yaml.split(/\r?\n/);
+  const screenplay = { title: "YAML 编辑剧本", script: [] };
+  let inScript = false;
+  let inBeats = false;
+  let currentScene = null;
+  let currentBeat = null;
+
+  lines.forEach((line) => {
+    if (/^title:\s*/.test(line) && !inScript) {
+      screenplay.title = parseScalar(line.replace(/^title:\s*/, ""));
+      return;
+    }
+
+    if (/^script:\s*$/.test(line)) {
+      inScript = true;
+      return;
+    }
+
+    if (!inScript) return;
+
+    const sceneStart = line.match(/^  - scene_id:\s*(.+)$/);
+    if (sceneStart) {
+      currentScene = {
+        scene_id: parseScalar(sceneStart[1]),
+        title: "未命名场景",
+        location: "未指定地点",
+        time: "未指定时间",
+        beats: [],
+      };
+      screenplay.script.push(currentScene);
+      currentBeat = null;
+      inBeats = false;
+      return;
+    }
+
+    if (!currentScene) return;
+
+    const sceneField = line.match(/^    (chapter_index|title|location|time|summary):\s*(.+)$/);
+    if (sceneField && !inBeats) {
+      currentScene[sceneField[1]] = parseScalar(sceneField[2]);
+      return;
+    }
+
+    if (/^    beats:\s*$/.test(line)) {
+      inBeats = true;
+      return;
+    }
+
+    if (!inBeats) return;
+
+    const beatStart = line.match(/^      - type:\s*(.+)$/);
+    if (beatStart) {
+      currentBeat = { type: parseScalar(beatStart[1]), content: "" };
+      currentScene.beats.push(currentBeat);
+      return;
+    }
+
+    const beatField = line.match(/^        (character|content):\s*(.+)$/);
+    if (beatField && currentBeat) {
+      currentBeat[beatField[1]] = parseScalar(beatField[2]);
+    }
+  });
+
+  return screenplay;
+}
+
+function parseScalar(value) {
+  const trimmed = value.trim();
+  if (trimmed === "true") return true;
+  if (trimmed === "false") return false;
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
+    return trimmed.slice(1, -1).replace(/\\"/g, '"');
+  }
+  return trimmed;
 }
 
 function renderPreview(screenplay) {
