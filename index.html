@@ -74,7 +74,6 @@
             <h2 id="outputTitle">结构化剧本</h2>
           </div>
           <div class="actions">
-            <button id="refreshPreviewBtn" type="button">刷新预览</button>
             <button id="validateSchemaBtn" type="button">校验 Schema</button>
             <button id="repairYamlBtn" type="button">自动修复</button>
             <button id="downloadBtn" type="button">下载 YAML</button>
@@ -82,7 +81,7 @@
           </div>
         </div>
         <textarea id="yamlOutput" spellcheck="false" placeholder="生成后的 YAML 会显示在这里"></textarea>
-        <div id="editMessage" class="edit-message">可直接编辑 YAML，修改后点击“刷新预览”。</div>
+        <div id="editMessage" class="edit-message">可直接编辑 YAML，修改后会自动更新剧本预览。</div>
         <div class="schema-box">
           <div id="schemaMessage" class="schema-message">生成或粘贴 YAML 后，可检查是否符合项目 Schema。</div>
           <ul id="schemaList" class="schema-list"></ul>
