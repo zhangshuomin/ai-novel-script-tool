@@ -543,33 +543,116 @@ function formatScalar(value) {
 
 function parseScreenplayYaml(yaml) {
   const lines = yaml.split(/\r?\n/);
-  const screenplay = { title: "YAML 编辑剧本", script: [] };
-  let inScript = false;
+  const screenplay = {
+    title: "",
+    source: { chapters: [] },
+    quality_report: { checks: [] },
+    characters: [],
+    script: [],
+  };
+  let section = "";
+  let sourceSubsection = "";
   let inBeats = false;
+  let currentSourceChapter = null;
+  let currentQualityCheck = null;
+  let currentCharacter = null;
   let currentScene = null;
   let currentBeat = null;
 
   lines.forEach((line) => {
-    if (/^title:\s*/.test(line) && !inScript) {
+    if (/^title:\s*/.test(line) && !section) {
       screenplay.title = parseScalar(line.replace(/^title:\s*/, ""));
       return;
     }
 
-    if (/^script:\s*$/.test(line)) {
-      inScript = true;
+    const topLevel = line.match(/^([a-z_]+):\s*$/);
+    if (topLevel) {
+      section = topLevel[1];
+      sourceSubsection = "";
+      inBeats = false;
+      currentSourceChapter = null;
+      currentQualityCheck = null;
+      currentCharacter = null;
+      currentScene = null;
+      currentBeat = null;
       return;
     }
 
-    if (!inScript) return;
+    if (section === "source") {
+      const chapterCount = line.match(/^  chapter_count:\s*(.+)$/);
+      if (chapterCount) {
+        screenplay.source.chapter_count = parseScalar(chapterCount[1]);
+        return;
+      }
+
+      if (/^  chapters:\s*$/.test(line)) {
+        sourceSubsection = "chapters";
+        return;
+      }
+
+      const sourceChapterStart = line.match(/^    - index:\s*(.+)$/);
+      if (sourceSubsection === "chapters" && sourceChapterStart) {
+        currentSourceChapter = { index: parseScalar(sourceChapterStart[1]) };
+        screenplay.source.chapters.push(currentSourceChapter);
+        return;
+      }
+
+      const sourceChapterField = line.match(/^      (title|summary):\s*(.+)$/);
+      if (sourceChapterField && currentSourceChapter) {
+        currentSourceChapter[sourceChapterField[1]] = parseScalar(sourceChapterField[2]);
+        return;
+      }
+    }
+
+    if (section === "quality_report") {
+      const ready = line.match(/^  ready:\s*(.+)$/);
+      if (ready) {
+        screenplay.quality_report.ready = parseScalar(ready[1]);
+        return;
+      }
+
+      const qualityCheckStart = line.match(/^    - name:\s*(.+)$/);
+      if (qualityCheckStart) {
+        currentQualityCheck = { name: parseScalar(qualityCheckStart[1]) };
+        screenplay.quality_report.checks.push(currentQualityCheck);
+        return;
+      }
+
+      const qualityCheckPass = line.match(/^      pass:\s*(.+)$/);
+      if (qualityCheckPass && currentQualityCheck) {
+        currentQualityCheck.pass = parseScalar(qualityCheckPass[1]);
+        return;
+      }
+    }
+
+    if (section === "characters") {
+      const characterStart = line.match(/^  - id:\s*(.+)$/);
+      if (characterStart) {
+        currentCharacter = { id: parseScalar(characterStart[1]) };
+        screenplay.characters.push(currentCharacter);
+        return;
+      }
+
+      const characterField = line.match(/^    (name|role|description):\s*(.+)$/);
+      if (characterField && currentCharacter) {
+        currentCharacter[characterField[1]] = parseScalar(characterField[2]);
+        return;
+      }
+    }
+
+    if (/^script:\s*$/.test(line)) {
+      section = "script";
+      return;
+    }
+
+    if (section !== "script") return;
 
     const sceneStart = line.match(/^  - scene_id:\s*(.+)$/);
     if (sceneStart) {
       currentScene = {
         scene_id: parseScalar(sceneStart[1]),
-        title: "未命名场景",
-        location: "未指定地点",
-        time: "未指定时间",
         beats: [],
+        __hasBeats: false,
       };
       screenplay.script.push(currentScene);
       currentBeat = null;
@@ -587,6 +670,7 @@ function parseScreenplayYaml(yaml) {
 
     if (/^    beats:\s*$/.test(line)) {
       inBeats = true;
+      currentScene.__hasBeats = true;
       return;
     }
 
@@ -646,25 +730,56 @@ function toMarkdown(screenplay) {
 
 function validateYamlSchema(yaml) {
   const parsed = parseScreenplayYaml(yaml);
+  const source = parsed.source || {};
+  const qualityReport = parsed.quality_report || {};
+  const characters = parsed.characters || [];
   const scenes = parsed.script;
   const validBeatTypes = new Set(["action", "dialogue", "narration"]);
-  const allScenesHaveRequiredFields = scenes.every(
-    (scene) => scene.scene_id && scene.title && scene.location && scene.time && Array.isArray(scene.beats),
+  const isFilledString = (value) => typeof value === "string" && value.trim().length > 0;
+  const isNumber = (value) => typeof value === "number" && Number.isFinite(value);
+  const hasSourceChapters = Array.isArray(source.chapters) && source.chapters.length > 0;
+  const allSourceChaptersAreComplete = hasSourceChapters
+    && source.chapters.every((chapter) => isNumber(chapter.index) && isFilledString(chapter.title) && isFilledString(chapter.summary));
+  const hasQualityChecks = Array.isArray(qualityReport.checks) && qualityReport.checks.length > 0;
+  const allQualityChecksAreComplete = hasQualityChecks
+    && qualityReport.checks.every((check) => isFilledString(check.name) && typeof check.pass === "boolean");
+  const allCharactersAreComplete = characters.length > 0
+    && characters.every(
+      (character) =>
+        isFilledString(character.id)
+        && isFilledString(character.name)
+        && isFilledString(character.role)
+        && isFilledString(character.description),
+    );
+  const allScenesHaveRequiredFields = scenes.length > 0 && scenes.every(
+    (scene) =>
+      isFilledString(scene.scene_id)
+      && isNumber(scene.chapter_index)
+      && isFilledString(scene.title)
+      && isFilledString(scene.location)
+      && isFilledString(scene.time)
+      && isFilledString(scene.summary)
+      && scene.__hasBeats
+      && Array.isArray(scene.beats)
+      && scene.beats.length > 0,
   );
-  const allBeatsHaveContent = scenes.every((scene) => scene.beats.every((beat) => beat.type && beat.content));
+  const allBeatsHaveContent = scenes.length > 0 && scenes.every((scene) =>
+    scene.beats.every((beat) => isFilledString(beat.type) && isFilledString(beat.content)),
+  );
   const allBeatTypesAreValid = scenes.every((scene) => scene.beats.every((beat) => validBeatTypes.has(beat.type)));
   const dialogueHasSpeaker = scenes.every((scene) =>
-    scene.beats.every((beat) => beat.type !== "dialogue" || Boolean(beat.character)),
+    scene.beats.every((beat) => beat.type !== "dialogue" || isFilledString(beat.character)),
   );
 
   const checks = [
-    { pass: /^title:\s*.+/m.test(yaml), label: "包含剧本标题 title" },
-    { pass: /^source:\s*$/m.test(yaml), label: "包含原文来源 source" },
-    { pass: /^  chapter_count:\s*\d+/m.test(yaml), label: "记录章节数量 chapter_count" },
-    { pass: /^characters:\s*$/m.test(yaml), label: "包含人物表 characters" },
-    { pass: /^  - id:\s*.+/m.test(yaml) && /^    name:\s*.+/m.test(yaml), label: "人物包含 id 和 name" },
+    { pass: isFilledString(parsed.title), label: "包含剧本标题 title" },
+    { pass: isNumber(source.chapter_count) && source.chapter_count >= 3, label: "source 记录不少于 3 章的 chapter_count" },
+    { pass: allSourceChaptersAreComplete, label: "source.chapters 每章包含 index、title、summary" },
+    { pass: typeof qualityReport.ready === "boolean", label: "quality_report 包含 ready 布尔值" },
+    { pass: allQualityChecksAreComplete, label: "quality_report.checks 每项包含 name 和 pass" },
+    { pass: allCharactersAreComplete, label: "characters 每个人物包含 id、name、role、description" },
     { pass: scenes.length > 0, label: "解析到至少一个 script 场景" },
-    { pass: allScenesHaveRequiredFields, label: "每个场景包含 scene_id、title、location、time、beats" },
+    { pass: allScenesHaveRequiredFields, label: "每个场景包含 scene_id、chapter_index、title、location、time、summary、beats" },
     { pass: allBeatsHaveContent, label: "每个节拍包含 type 和 content" },
     { pass: allBeatTypesAreValid, label: "节拍 type 限定为 action、dialogue 或 narration" },
     { pass: dialogueHasSpeaker, label: "dialogue 节拍包含 character" },
