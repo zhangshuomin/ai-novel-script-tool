@@ -16,7 +16,7 @@ AI Novel Script Tool 是一个面向小说作者的 AI 辅助剧本创作工具�
 - 接入 OpenAI-compatible Chat Completions API，可使用阿里云百炼 `qwen-max`。
 - 使用多阶段 AI 工作流：章节分析、人物设计、场景规划、剧本生成、Schema 审查。
 - 支持短剧、电影、舞台剧、广播剧等改编类型，以及用户自定义创作要求。
-- 输出 YAML 剧本初稿，并支持编辑 YAML 后刷新预览。
+- 输出 YAML 剧本初稿，并支持编辑 YAML 后自动更新预览。
 - 支持 YAML Schema 校验、错误项提示和自动修复。
 - 支持根据用户意见二次润色剧本。
 - 支持导出 YAML 和 Markdown 剧本。
@@ -60,7 +60,7 @@ AI Novel Script Tool 是一个面向小说作者的 AI 辅助剧本创作工具�
 - 多阶段 AI 工作流：章节分析、人物设计、场景规划、剧本生成、Schema 审查。
 - 支持短剧、电影、舞台剧、广播剧等改编类型。
 - 支持输入创作要求，控制对白、冲突、节奏和场景风格。
-- 支持编辑 YAML 后刷新剧本预览。
+- 支持编辑 YAML 后自动更新剧本预览。
 - 支持 YAML Schema 校验、错误项提示和自动修复。
 - 支持二次润色和用户意见改写。
 - 支持剧本预览、YAML 下载和 Markdown 导出。
@@ -118,6 +118,8 @@ http://localhost:3001/api/health
 │   ├── agentPipeline.js
 │   └── server.js
 ├── docs/
+│   ├── assets/
+│   │   └── app-screenshot.png
 │   ├── test-cases.md
 │   └── yaml-schema.md
 └── examples/
