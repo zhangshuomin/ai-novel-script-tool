@@ -318,7 +318,7 @@ function setAiBusy(isBusy) {
   aiGenerateBtn.disabled = isBusy;
   repairYamlBtn.disabled = isBusy;
   refineScriptBtn.disabled = isBusy;
-  aiGenerateBtn.textContent = isBusy ? "生成中..." : "AI 生成";
+  aiGenerateBtn.textContent = isBusy ? "生成中..." : "AI 生成剧本";
   repairYamlBtn.textContent = isBusy ? "处理中..." : "自动修复";
   refineScriptBtn.textContent = isBusy ? "润色中..." : "二次润色";
 }
