@@ -1,5 +1,9 @@
 # AI Novel Script Tool
 
+## 页面截图
+
+![AI Novel Script Tool 页面截图](docs/assets/app-screenshot.png)
+
 题目三：AI 小说转剧本工具
 
 AI Novel Script Tool 是一个面向小说作者的 AI 辅助剧本创作工具。用户可以粘贴或上传 3 个章节以上的小说文本，系统会完成章节切分、输入质量检查，并通过多阶段 AI 工作流生成可编辑、可校验、可下载的结构化剧本 YAML 初稿。
