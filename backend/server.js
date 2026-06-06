@@ -1,7 +1,7 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const { repairScreenplayYaml, runAgentPipeline } = require("./agentPipeline");
+const { refineScreenplayYaml, repairScreenplayYaml, runAgentPipeline } = require("./agentPipeline");
 
 const rootDir = path.resolve(__dirname, "..");
 loadEnvFile(path.join(rootDir, ".env"));
@@ -40,6 +40,11 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && req.url === "/api/repair-yaml") {
       await handleRepairYaml(req, res);
+      return;
+    }
+
+    if (req.method === "POST" && req.url === "/api/refine-script") {
+      await handleRefineScript(req, res);
       return;
     }
 
@@ -113,6 +118,42 @@ async function handleRepairYaml(req, res) {
   const { screenplay, trace } = await repairScreenplayYaml({
     yaml,
     issues,
+    apiKey,
+    apiBaseUrl,
+    model,
+    requestTimeoutMs,
+  });
+
+  validateScreenplay(screenplay);
+  sendJson(res, 200, { screenplay, agent_trace: trace });
+}
+
+async function handleRefineScript(req, res) {
+  const apiKey = process.env.AI_API_KEY;
+  if (!apiKey) {
+    sendJson(res, 500, { error: "Missing AI_API_KEY" });
+    return;
+  }
+
+  const body = await readJson(req);
+  const yaml = typeof body.yaml === "string" ? body.yaml : "";
+  const instruction = typeof body.instruction === "string" ? body.instruction.trim().slice(0, 800) : "";
+  const options = normalizeOptions(body.options);
+
+  if (!yaml.trim()) {
+    sendJson(res, 400, { error: "YAML content is required" });
+    return;
+  }
+
+  if (!instruction) {
+    sendJson(res, 400, { error: "Refinement instruction is required" });
+    return;
+  }
+
+  const { screenplay, trace } = await refineScreenplayYaml({
+    yaml,
+    instruction,
+    options,
     apiKey,
     apiBaseUrl,
     model,

@@ -12,11 +12,6 @@
         <p class="eyebrow">Qiniu x XEngineer Summer Training</p>
         <h1>AI 小说转剧本工具</h1>
       </div>
-      <div class="status">
-        <span id="chapterCount">0 章</span>
-        <span id="sceneCount">0 场</span>
-        <span id="qualityStatus">待输入</span>
-      </div>
     </header>
 
     <main class="workspace">
@@ -84,6 +79,7 @@
             <button id="validateSchemaBtn" type="button">校验 Schema</button>
             <button id="repairYamlBtn" type="button">自动修复</button>
             <button id="downloadBtn" type="button">下载</button>
+            <button id="downloadMarkdownBtn" type="button">导出 Markdown</button>
           </div>
         </div>
         <textarea id="yamlOutput" spellcheck="false" placeholder="生成后的 YAML 会显示在这里"></textarea>
@@ -91,6 +87,11 @@
         <div class="schema-box">
           <div id="schemaMessage" class="schema-message">生成或粘贴 YAML 后，可检查是否符合项目 Schema。</div>
           <ul id="schemaList" class="schema-list"></ul>
+        </div>
+        <div class="refine-box">
+          <label for="refineInstruction">二次润色要求</label>
+          <textarea id="refineInstruction" rows="3" placeholder="例如：让对白更自然，冲突更强，适合短剧前三分钟。"></textarea>
+          <button id="refineScriptBtn" type="button">二次润色</button>
         </div>
       </section>
 
