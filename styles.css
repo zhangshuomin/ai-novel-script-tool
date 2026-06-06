@@ -99,11 +99,35 @@ h2 {
   border-bottom: 1px solid var(--line);
 }
 
+.panel-header > div:first-child {
+  min-width: 0;
+}
+
+.panel-header h2 {
+  white-space: nowrap;
+}
+
 .actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+.output-panel .panel-header {
+  align-items: flex-start;
+}
+
+.output-panel .actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(88px, 1fr));
+  width: min(100%, 430px);
+}
+
+.output-panel .actions button {
+  width: 100%;
+  padding-inline: 10px;
+  white-space: nowrap;
 }
 
 button,
@@ -202,6 +226,7 @@ textarea {
 #yamlOutput {
   font-family: Consolas, "Courier New", monospace;
   font-size: 14px;
+  min-height: 430px;
 }
 
 .edit-message {
@@ -438,6 +463,15 @@ textarea {
   .panel-header {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .panel-header h2 {
+    white-space: normal;
+  }
+
+  .output-panel .actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
   }
 
   .workspace {
