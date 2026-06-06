@@ -33,6 +33,7 @@ const repairYamlBtn = document.querySelector("#repairYamlBtn");
 const novelFileInput = document.querySelector("#novelFileInput");
 const refineInstruction = document.querySelector("#refineInstruction");
 const refineScriptBtn = document.querySelector("#refineScriptBtn");
+let previewRefreshTimer = null;
 
 document.querySelector("#loadSampleBtn").addEventListener("click", () => {
   novelInput.value = sampleNovel;
@@ -45,11 +46,12 @@ aiGenerateBtn.addEventListener("click", generateWithAi);
 novelInput.addEventListener("input", updateInputAnalysis);
 novelFileInput.addEventListener("change", loadNovelFile);
 yamlOutput.addEventListener("input", () => {
-  editMessage.textContent = "YAML 已修改，点击“刷新预览”同步剧本预览。";
+  editMessage.textContent = "YAML 已修改，正在同步剧本预览。";
   editMessage.className = "edit-message";
+  window.clearTimeout(previewRefreshTimer);
+  previewRefreshTimer = window.setTimeout(refreshPreviewFromYaml, 500);
 });
 
-document.querySelector("#refreshPreviewBtn").addEventListener("click", refreshPreviewFromYaml);
 document.querySelector("#validateSchemaBtn").addEventListener("click", validateCurrentYaml);
 repairYamlBtn.addEventListener("click", repairCurrentYaml);
 refineScriptBtn.addEventListener("click", refineCurrentScript);
@@ -250,7 +252,7 @@ async function repairCurrentYaml() {
     renderPreview(payload.screenplay);
     renderAgentTrace(payload.agent_trace || []);
     showSchemaValidation(validateYamlSchema(yamlOutput.value));
-    editMessage.textContent = "YAML 已自动修复，并同步刷新预览。";
+    editMessage.textContent = "YAML 已自动修复，并同步更新预览。";
     editMessage.className = "edit-message success";
   } catch (error) {
     editMessage.textContent = `自动修复失败：${error.message}`;
