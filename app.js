@@ -19,9 +19,6 @@ const sampleNovel = `第一章 雨夜来信
 const novelInput = document.querySelector("#novelInput");
 const yamlOutput = document.querySelector("#yamlOutput");
 const preview = document.querySelector("#preview");
-const chapterCount = document.querySelector("#chapterCount");
-const sceneCount = document.querySelector("#sceneCount");
-const qualityStatus = document.querySelector("#qualityStatus");
 const qualityMessage = document.querySelector("#qualityMessage");
 const chapterList = document.querySelector("#chapterList");
 const qualityList = document.querySelector("#qualityList");
@@ -34,6 +31,8 @@ const revisionGoal = document.querySelector("#revisionGoal");
 const aiGenerateBtn = document.querySelector("#aiGenerateBtn");
 const repairYamlBtn = document.querySelector("#repairYamlBtn");
 const novelFileInput = document.querySelector("#novelFileInput");
+const refineInstruction = document.querySelector("#refineInstruction");
+const refineScriptBtn = document.querySelector("#refineScriptBtn");
 
 document.querySelector("#loadSampleBtn").addEventListener("click", () => {
   novelInput.value = sampleNovel;
@@ -53,6 +52,7 @@ yamlOutput.addEventListener("input", () => {
 document.querySelector("#refreshPreviewBtn").addEventListener("click", refreshPreviewFromYaml);
 document.querySelector("#validateSchemaBtn").addEventListener("click", validateCurrentYaml);
 repairYamlBtn.addEventListener("click", repairCurrentYaml);
+refineScriptBtn.addEventListener("click", refineCurrentScript);
 
 document.querySelector("#copyBtn").addEventListener("click", async () => {
   if (!yamlOutput.value.trim()) return;
@@ -66,6 +66,20 @@ document.querySelector("#downloadBtn").addEventListener("click", () => {
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = "screenplay.yaml";
+  anchor.click();
+  URL.revokeObjectURL(url);
+});
+
+document.querySelector("#downloadMarkdownBtn").addEventListener("click", () => {
+  const yaml = yamlOutput.value.trim();
+  if (!yaml) return;
+  const screenplay = parseScreenplayYaml(yaml);
+  const markdown = toMarkdown(screenplay);
+  const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "screenplay.md";
   anchor.click();
   URL.revokeObjectURL(url);
 });
@@ -98,7 +112,6 @@ function convertNovel() {
 
   if (!report.ready) {
     yamlOutput.value = "";
-    sceneCount.textContent = "0 场";
     preview.className = "preview-empty warning";
     preview.textContent = report.message;
     return;
@@ -106,7 +119,6 @@ function convertNovel() {
 
   const screenplay = buildScreenplay(chapters, report);
   yamlOutput.value = toYaml(screenplay);
-  sceneCount.textContent = `${screenplay.script.length} 场`;
   editMessage.textContent = "已生成 YAML，可继续手动编辑。";
   editMessage.className = "edit-message success";
   showSchemaValidation(validateYamlSchema(yamlOutput.value));
@@ -121,7 +133,6 @@ async function generateWithAi() {
 
   if (!report.ready) {
     yamlOutput.value = "";
-    sceneCount.textContent = "0 场";
     preview.className = "preview-empty warning";
     preview.textContent = report.message;
     return;
@@ -151,7 +162,6 @@ async function generateWithAi() {
     }
 
     yamlOutput.value = toYaml(payload.screenplay);
-    sceneCount.textContent = `${payload.screenplay.script.length} 场`;
     renderPreview(payload.screenplay);
     renderAgentTrace(payload.agent_trace || []);
     showSchemaValidation(validateYamlSchema(yamlOutput.value));
@@ -188,7 +198,6 @@ function refreshPreviewFromYaml() {
     if (!screenplay.script.length) {
       throw new Error("未识别到 script 场景");
     }
-    sceneCount.textContent = `${screenplay.script.length} 场`;
     renderPreview(screenplay);
     showSchemaValidation(validateYamlSchema(yaml));
     editMessage.textContent = "剧本预览已根据 YAML 更新。";
@@ -244,7 +253,6 @@ async function repairCurrentYaml() {
     }
 
     yamlOutput.value = toYaml(payload.screenplay);
-    sceneCount.textContent = `${payload.screenplay.script.length} 场`;
     renderPreview(payload.screenplay);
     renderAgentTrace(payload.agent_trace || []);
     showSchemaValidation(validateYamlSchema(yamlOutput.value));
@@ -259,11 +267,61 @@ async function repairCurrentYaml() {
   }
 }
 
+async function refineCurrentScript() {
+  const yaml = yamlOutput.value.trim();
+  const instruction = refineInstruction.value.trim();
+
+  if (!yaml) {
+    editMessage.textContent = "请先生成或粘贴 YAML，再进行二次润色。";
+    editMessage.className = "edit-message error";
+    return;
+  }
+
+  if (!instruction) {
+    editMessage.textContent = "请先填写二次润色要求。";
+    editMessage.className = "edit-message error";
+    return;
+  }
+
+  editMessage.textContent = "正在根据用户意见二次润色剧本...";
+  editMessage.className = "edit-message";
+  setAiBusy(true);
+  renderAgentTrace([{ agent: "Script Refinement Agent", status: "running", summary: "根据用户意见改写剧本" }]);
+
+  try {
+    const response = await fetch("/api/refine-script", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ yaml, instruction, options: getAdaptationOptions() }),
+    });
+
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || "二次润色失败");
+    }
+
+    yamlOutput.value = toYaml(payload.screenplay);
+    renderPreview(payload.screenplay);
+    renderAgentTrace(payload.agent_trace || []);
+    showSchemaValidation(validateYamlSchema(yamlOutput.value));
+    editMessage.textContent = "二次润色完成，YAML 与预览已更新。";
+    editMessage.className = "edit-message success";
+  } catch (error) {
+    editMessage.textContent = `二次润色失败：${error.message}`;
+    editMessage.className = "edit-message error";
+    renderAgentTrace([{ agent: "Script Refinement Agent", status: "failed", summary: error.message }]);
+  } finally {
+    setAiBusy(false);
+  }
+}
+
 function setAiBusy(isBusy) {
   aiGenerateBtn.disabled = isBusy;
   repairYamlBtn.disabled = isBusy;
+  refineScriptBtn.disabled = isBusy;
   aiGenerateBtn.textContent = isBusy ? "生成中..." : "AI 生成";
   repairYamlBtn.textContent = isBusy ? "处理中..." : "自动修复";
+  refineScriptBtn.textContent = isBusy ? "润色中..." : "二次润色";
 }
 
 function updateInputAnalysis() {
@@ -274,9 +332,6 @@ function updateInputAnalysis() {
 }
 
 function updateAnalysisView(chapters, report) {
-  chapterCount.textContent = `${chapters.length} 章`;
-  qualityStatus.textContent = report.ready ? "可生成" : "需补充";
-  qualityStatus.className = report.ready ? "ok" : "warn";
   qualityMessage.textContent = report.message;
   qualityMessage.className = report.ready ? "notice success" : "notice warning";
 
@@ -563,6 +618,31 @@ function parseScalar(value) {
     return trimmed.slice(1, -1).replace(/\\"/g, '"');
   }
   return trimmed;
+}
+
+function toMarkdown(screenplay) {
+  const lines = [`# ${screenplay.title || "剧本初稿"}`, ""];
+  screenplay.script.forEach((scene, index) => {
+    lines.push(`## ${index + 1}. ${scene.title || scene.scene_id}`);
+    lines.push("");
+    lines.push(`- 场景编号：${scene.scene_id || "未指定"}`);
+    lines.push(`- 地点：${scene.location || "未指定"}`);
+    lines.push(`- 时间：${scene.time || "未指定"}`);
+    lines.push("");
+
+    scene.beats.forEach((beat) => {
+      if (beat.type === "dialogue") {
+        lines.push(`**${beat.character || "角色"}**：${beat.content}`);
+      } else if (beat.type === "narration") {
+        lines.push(`> ${beat.content}`);
+      } else {
+        lines.push(`【动作】${beat.content}`);
+      }
+      lines.push("");
+    });
+  });
+
+  return `${lines.join("\n").trim()}\n`;
 }
 
 function validateYamlSchema(yaml) {

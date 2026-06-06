@@ -91,6 +91,29 @@ async function repairScreenplayYaml({ yaml, issues, apiKey, apiBaseUrl, model, r
   return { screenplay: repaired, trace };
 }
 
+async function refineScreenplayYaml({ yaml, instruction, options = {}, apiKey, apiBaseUrl, model, requestTimeoutMs = 120000 }) {
+  const trace = [];
+  const callAgent = createAgentCaller({ apiKey, apiBaseUrl, model, requestTimeoutMs, trace });
+  const preferences = normalizePreferences(options);
+
+  const screenplay = await callAgent({
+    name: "Script Refinement Agent",
+    goal: "根据用户意见改写已有剧本，同时保持 YAML Schema 结构稳定",
+    temperature: 0.35,
+    prompt: buildRefinePrompt(yaml, instruction, preferences),
+  });
+
+  const review = await callAgent({
+    name: "Schema Reviewer",
+    goal: "复查二次润色后的剧本 JSON 是否符合 YAML Schema",
+    temperature: 0.1,
+    prompt: buildReviewPrompt(screenplay),
+  });
+
+  const refined = applyRepairFallback(screenplay, review);
+  return { screenplay: refined, trace };
+}
+
 function createAgentCaller({ apiKey, apiBaseUrl, model, requestTimeoutMs, trace }) {
   return async function callAgent({ name, goal, prompt, temperature }) {
     const startedAt = Date.now();
@@ -306,6 +329,31 @@ ${issues.length ? issues.map((issue) => `- ${issue}`).join("\n") : "- 请自行�
 ${yaml}`;
 }
 
+function buildRefinePrompt(yaml, instruction, preferences) {
+  return `请根据用户意见二次润色下面的剧本 YAML，并返回符合 Schema 的 JSON。
+
+必须符合 Schema：
+${JSON.stringify(SCRIPT_SCHEMA, null, 2)}
+
+用户润色意见：
+${instruction}
+
+改编偏好：
+${formatPreferences(preferences)}
+
+改写要求：
+- 不要输出 YAML，只输出 JSON。
+- 保留原有 source、characters 和 script 的整体结构。
+- 可以优化场景标题、summary、动作、对白和旁白。
+- 不要删除重要剧情信息。
+- dialogue beat 必须包含 character。
+- action 和 narration 可以不包含 character。
+- quality_report.ready 设置为 true，并记录二次润色检查项。
+
+原始 YAML：
+${yaml}`;
+}
+
 function applyReviewerFallback(screenplay, review, chapters) {
   const safe = screenplay && typeof screenplay === "object" ? screenplay : {};
   safe.title = safe.title || "未命名小说改编剧本";
@@ -388,6 +436,7 @@ function formatPreferences(preferences) {
 }
 
 module.exports = {
+  refineScreenplayYaml,
   repairScreenplayYaml,
   runAgentPipeline,
 };

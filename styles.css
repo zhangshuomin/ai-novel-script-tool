@@ -61,35 +61,6 @@ h2 {
   font-size: 18px;
 }
 
-.status {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.status span {
-  min-width: 72px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  text-align: center;
-  font-weight: 700;
-}
-
-.status span.ok {
-  border-color: #8fc7a8;
-  background: #e4f6ec;
-  color: #1f6b42;
-}
-
-.status span.warn {
-  border-color: #e2bd79;
-  background: #fff4d8;
-  color: #8a5a12;
-}
-
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.65fr) minmax(0, 1.1fr);
@@ -300,6 +271,31 @@ textarea {
 
 .schema-list li.fail::before {
   background: #c17a22;
+}
+
+.refine-box {
+  display: grid;
+  gap: 10px;
+  padding: 12px 18px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.refine-box label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.refine-box textarea {
+  min-height: 72px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.refine-box button {
+  justify-self: start;
 }
 
 .insight-body {
