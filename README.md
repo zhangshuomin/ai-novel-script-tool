@@ -23,29 +23,26 @@ AI Novel Script Tool 是一个面向小说作者的 AI 辅助剧本创作工具�
 
 ## 架构流程
 
-```text
-小说文本上传/粘贴
-        ↓
-章节切分与输入质量检查
-        ↓
-改编类型与创作要求
-        ↓
-多阶段 AI 工作流
-  Chapter Analyst
-  Character Designer
-  Scene Planner
-  Script Writer
-  Schema Reviewer
-        ↓
-结构化剧本 JSON
-        ↓
-YAML 序列化
-        ↓
-Schema 校验 / 自动修复 / 二次润色
-        ↓
-剧本预览
-        ↓
-导出 YAML / Markdown
+```mermaid
+flowchart TD
+  A[小说文本上传 / 粘贴] --> B[章节切分与输入质量检查]
+  B --> C[改编类型与创作要求]
+  C --> D1
+
+  subgraph AIFlow[多阶段 AI 工作流]
+    D1[Chapter Analyst<br/>章节分析]
+    D2[Character Designer<br/>人物设计]
+    D3[Scene Planner<br/>场景规划]
+    D4[Script Writer<br/>剧本生成]
+    D5[Schema Reviewer<br/>结构审查]
+    D1 --> D2 --> D3 --> D4 --> D5
+  end
+
+  D5 --> E[结构化剧本 JSON]
+  E --> F[YAML 序列化]
+  F --> G[Schema 校验 / 自动修复 / 二次润色]
+  G --> H[剧本预览]
+  H --> I[导出 YAML / Markdown]
 ```
 
 ## 当前功能
