@@ -199,7 +199,6 @@ function refreshPreviewFromYaml() {
       throw new Error("未识别到 script 场景");
     }
     renderPreview(screenplay);
-    showSchemaValidation(validateYamlSchema(yaml));
     editMessage.textContent = "剧本预览已根据 YAML 更新。";
     editMessage.className = "edit-message success";
   } catch (error) {
