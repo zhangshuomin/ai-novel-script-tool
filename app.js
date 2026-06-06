@@ -54,11 +54,6 @@ document.querySelector("#validateSchemaBtn").addEventListener("click", validateC
 repairYamlBtn.addEventListener("click", repairCurrentYaml);
 refineScriptBtn.addEventListener("click", refineCurrentScript);
 
-document.querySelector("#copyBtn").addEventListener("click", async () => {
-  if (!yamlOutput.value.trim()) return;
-  await navigator.clipboard.writeText(yamlOutput.value);
-});
-
 document.querySelector("#downloadBtn").addEventListener("click", () => {
   if (!yamlOutput.value.trim()) return;
   const blob = new Blob([yamlOutput.value], { type: "text/yaml;charset=utf-8" });
