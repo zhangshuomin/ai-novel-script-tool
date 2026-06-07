@@ -18,7 +18,6 @@ AI Novel Script Tool 是一个面向小说作者的 AI 辅助剧本创作工具�
 - 支持短剧、电影、舞台剧、广播剧等改编类型，以及用户自定义创作要求。
 - 输出 YAML 剧本初稿，并支持编辑 YAML 后自动更新预览。
 - 支持 YAML Schema 校验、错误项提示和自动修复。
-- 支持根据用户意见二次润色剧本。
 - 支持导出 YAML 和 Markdown 剧本。
 
 ## 架构流程
@@ -43,7 +42,7 @@ AI Novel Script Tool 是一个面向小说作者的 AI 辅助剧本创作工具�
                   ↓
               YAML 序列化
                   ↓
-     Schema 校验 / 自动修复 / 二次润色
+            Schema 校验 / 自动修复
                   ↓
                 剧本预览
                   ↓
@@ -62,7 +61,6 @@ AI Novel Script Tool 是一个面向小说作者的 AI 辅助剧本创作工具�
 - 支持输入创作要求，控制对白、冲突、节奏和场景风格。
 - 支持编辑 YAML 后自动更新剧本预览。
 - 支持 YAML Schema 校验、错误项提示和自动修复。
-- 支持二次润色和用户意见改写。
 - 支持剧本预览、YAML 下载和 Markdown 导出。
 - 提供 YAML Schema 设计文档和测试样例。
 
@@ -76,7 +74,7 @@ AI Novel Script Tool 是一个面向小说作者的 AI 辅助剧本创作工具�
 
 仅使用本地规则生成时，可以直接用浏览器打开 `index.html`。
 
-如需使用“AI 生成”“自动修复”和“二次润色”，请通过 Node 后端启动项目。
+如需使用“AI 生成”和“自动修复”，请通过 Node 后端启动项目。
 
 ```powershell
 cd "D:\简历项目\七牛云实训"
@@ -149,15 +147,13 @@ http://localhost:3001/api/health
 4. `Script Writer`：生成最终剧本 JSON，包括动作、对白和旁白。
 5. `Schema Reviewer`：审查输出是否符合 YAML Schema，并给出修复建议。
 6. `Schema Repair Agent`：在用户编辑 YAML 后，按失败项修复结构。
-7. `Script Refinement Agent`：根据用户意见二次润色已有剧本。
-
 前端会展示每个阶段的执行状态和摘要，便于说明大模型不是单次简单生成，而是按剧本创作流程分阶段处理。
 
 ## 原创功能说明
 
-当前仓库中的页面结构、样式、章节识别逻辑、输入质量检查、YAML 生成逻辑、YAML 编辑预览同步、Schema 校验、Schema 自动修复、二次润色、Markdown 导出、Node 后端 API 转发、多阶段 AI Pipeline、提示词编排、Schema 文档和示例内容均为本项目开发内容。
+当前仓库中的页面结构、样式、章节识别逻辑、输入质量检查、YAML 生成逻辑、YAML 编辑预览同步、Schema 校验、Schema 自动修复、Markdown 导出、Node 后端 API 转发、多阶段 AI Pipeline、提示词编排、Schema 文档和示例内容均为本项目开发内容。
 
-大模型用于根据小说章节生成角色表、场景、动作和对白。项目本身负责章节校验、请求编排、结果结构校验、YAML 序列化、预览渲染、Schema 校验、二次润色和导出。
+大模型用于根据小说章节生成角色表、场景、动作和对白。项目本身负责章节校验、请求编排、结果结构校验、YAML 序列化、预览渲染、Schema 校验、自动修复和导出。
 
 ## YAML Schema
 
