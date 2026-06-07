@@ -825,7 +825,6 @@ function renderPreview(screenplay) {
           <h3>${escapeHtml(scene.title)}</h3>
           <p class="scene-meta">${escapeHtml(scene.location)} / ${escapeHtml(scene.time)} / ${escapeHtml(scene.scene_id)}</p>
           ${scene.beats
-            .slice(0, 4)
             .map((beat) => {
               if (beat.type === "dialogue") {
                 return `<p class="beat"><strong>${escapeHtml(beat.character)}：</strong>${escapeHtml(beat.content)}</p>`;
