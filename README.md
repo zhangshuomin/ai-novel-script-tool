@@ -165,4 +165,4 @@ Schema 文档见 `docs/yaml-schema.md`。
 
 ## Demo 视频
 
-待补充。最终提交前会上传可访问的 demo 视频链接。
+Demo 视频地址：https://www.bilibili.com/video/BV1f3Es62ETn/
