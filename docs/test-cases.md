@@ -31,7 +31,7 @@ http://localhost:3001
 - 章节质量检查通过。
 - 可以执行本地生成和 AI 生成。
 - YAML Schema 校验应通过。
-- 可以刷新预览、下载 YAML、导出 Markdown。
+- 编辑 YAML 后会自动更新预览，可以下载 YAML、导出 Markdown。
 
 ### test-five-chapters.txt
 
@@ -90,7 +90,7 @@ http://localhost:3001
 4. 点击“AI 生成”。
 5. 查看 AI 工作流阶段记录。
 6. 点击“校验 Schema”。
-7. 修改 YAML 中某个字段并点击“刷新预览”。
+7. 修改 YAML 中某个字段，确认剧本预览会自动更新。
 8. 故意删除某个 `content` 字段，点击“校验 Schema”。
 9. 点击“自动修复”，确认 YAML 和预览被更新。
 10. 点击“下载 YAML”和“导出 Markdown”，确认文件可以导出。
